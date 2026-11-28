@@ -1,0 +1,262 @@
+# Shared configuration for every profile. Profile files only override what differs.
+# Secrets and environment-specific values always come from environment variables.
+
+spring:
+  application:
+    name: biharibazaar-api
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      pool-name: biharibazaar-hikari
+      maximum-pool-size: 15
+      minimum-idle: 5
+      connection-timeout: 10000
+      validation-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1680000
+      keepalive-time: 300000
+      leak-detection-threshold: 60000
+      data-source-properties:
+        cachePrepStmts: true
+        prepStmtCacheSize: 250
+        prepStmtCacheSqlLimit: 2048
+        useServerPrepStmts: true
+        rewriteBatchedStatements: true
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+        characterEncoding: UTF-8
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        type:
+          preferred_instant_jdbc_type: TIMESTAMP
+        order_inserts: true
+        order_updates: true
+        default_batch_fetch_size: 50
+        query:
+          fail_on_pagination_over_collection_fetch: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    baseline-on-migrate: false
+
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+
+
+  mvc:
+    problemdetails:
+      enabled: false
+
+  http:
+    client:
+      # Explicit JDK client: Apache HttpClient 5 (pulled in by the AWS SDK) would otherwise be picked
+      # and silently retry 429/503 responses.
+      factory: jdk
+
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
+
+server:
+  port: 8090
+  shutdown: graceful
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
+  tomcat:
+    max-swallow-size: 8MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-components: always
+      show-details: when-authorized
+      roles: ADMIN,SUPER_ADMIN
+  health:
+    mail:
+      enabled: false
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+
+info:
+  app:
+    name: '@project.name@'
+    version: '@project.version@'
+
+springdoc:
+  default-produces-media-type: application/json
+  writer-with-order-by-keys: true
+  swagger-ui:
+    urls-primary-name: all
+    operations-sorter: alpha
+    tags-sorter: alpha
+    persist-authorization: false
+
+app:
+  api:
+    title: Bihari Bazaar API
+    version: '@project.version@'
+    problem-type-base-uri: 'urn:problem-type:'
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+    allowed-headers: Authorization,Content-Type,Accept,Idempotency-Key,X-Request-Id
+    exposed-headers: X-Request-Id,Location
+    max-age-seconds: 3600
+  security:
+    public-api-docs: false
+  auth:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: ${JWT_ISSUER:biharibazaar-api}
+      access-token-ttl: 15m
+    token-hash-secret: ${TOKEN_HASH_SECRET}
+    refresh-token-ttl: 30d
+    password-reset-ttl: 30m
+    staff-invite-ttl: 72h
+    otp:
+      ttl: 10m
+      max-attempts: 5
+      resend-cooldown: 60s
+      max-sends-per-hour: 5
+    lockout:
+      max-failed-attempts: 5
+      duration: 15m
+    google:
+      client-ids: ${GOOGLE_CLIENT_IDS:}
+      jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
+      issuers: https://accounts.google.com,accounts.google.com
+    bootstrap-admin:
+      email: ${ADMIN_EMAIL:}
+      password: ${ADMIN_PASSWORD:}
+      full-name: ${ADMIN_FULL_NAME:Super Admin}
+  notification:
+    brand-name: Bihari Bazaar
+    mail:
+      from-address: ${MAIL_FROM}
+      from-name: ${MAIL_FROM_NAME:Bihari Bazaar}
+    support-email: ${SUPPORT_EMAIL}
+    storefront-url: ${STOREFRONT_URL}
+    admin-console-url: ${ADMIN_CONSOLE_URL}
+    reset-password-path: /reset-password
+    staff-invite-path: /accept-invite
+  media:
+    storage: ${STORAGE_PROVIDER:S3}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL}
+    max-upload-bytes: 5242880
+    presigned-upload-ttl: 15m
+    s3:
+      bucket: ${STORAGE_BUCKET:}
+      region: ${STORAGE_REGION:auto}
+      endpoint: ${STORAGE_ENDPOINT:}
+      access-key: ${STORAGE_ACCESS_KEY:}
+      secret-key: ${STORAGE_SECRET_KEY:}
+      path-style-access: ${STORAGE_PATH_STYLE_ACCESS:false}
+  crypto:
+    data-encryption-key: ${DATA_ENCRYPTION_KEY}
+  inventory:
+    business-time-zone: Asia/Kolkata
+    min-remaining-shelf-life-days: ${INVENTORY_MIN_SHELF_LIFE_DAYS:30}
+    delivery-transit-days: ${INVENTORY_DELIVERY_TRANSIT_DAYS:10}
+    reservation-ttl: 15m
+    default-low-stock-threshold: 10
+    near-expiry-days: 45
+    adjustment-approval-threshold-inr: ${INVENTORY_ADJUSTMENT_APPROVAL_THRESHOLD_INR:5000}
+    alert-recipients: ${INVENTORY_ALERT_EMAILS:}
+    jobs:
+      enabled: true
+      release-expired-every: PT1M
+      mark-expired-cron: "0 10 0 * * *"
+      daily-alert-cron: "0 0 9 * * *"
+    origin-warehouse:
+      code: ${ORIGIN_WAREHOUSE_CODE:}
+      name: ${ORIGIN_WAREHOUSE_NAME:}
+      address-line1: ${ORIGIN_WAREHOUSE_ADDRESS_LINE1:}
+      address-line2: ${ORIGIN_WAREHOUSE_ADDRESS_LINE2:}
+      city: ${ORIGIN_WAREHOUSE_CITY:}
+      region: ${ORIGIN_WAREHOUSE_STATE:}
+      postal-code: ${ORIGIN_WAREHOUSE_POSTAL_CODE:}
+      country-code: ${ORIGIN_WAREHOUSE_COUNTRY:IN}
+      time-zone: ${ORIGIN_WAREHOUSE_TIME_ZONE:Asia/Kolkata}
+      contact-name: ${ORIGIN_WAREHOUSE_CONTACT_NAME:}
+      contact-phone: ${ORIGIN_WAREHOUSE_CONTACT_PHONE:}
+      contact-email: ${ORIGIN_WAREHOUSE_CONTACT_EMAIL:}
+  rate-limit:
+    enabled: true
+    max-tracked-clients: 100000
+    rules:
+      - name: auth-login
+        methods: [POST]
+        patterns: [/api/v1/auth/login, /api/v1/auth/google]
+        capacity: 10
+        period: 1m
+      - name: auth-register
+        methods: [POST]
+        patterns: [/api/v1/auth/register]
+        capacity: 5
+        period: 10m
+      - name: auth-otp
+        methods: [POST]
+        patterns: [/api/v1/auth/verify-email, /api/v1/auth/resend-otp]
+        capacity: 10
+        period: 10m
+      - name: auth-password
+        methods: [POST]
+        patterns: [/api/v1/auth/forgot-password, /api/v1/auth/reset-password]
+        capacity: 5
+        period: 15m
+      - name: auth-refresh
+        methods: [POST]
+        patterns: [/api/v1/auth/refresh]
+        capacity: 30
+        period: 1m
+      - name: auth-other
+        methods: []
+        patterns: [/api/v1/auth/**]
+        capacity: 30
+        period: 1m
+      - name: public
+        methods: []
+        patterns: [/api/v1/public/**]
+        capacity: 120
+        period: 1m

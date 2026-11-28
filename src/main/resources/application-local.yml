@@ -1,0 +1,40 @@
+# Local development. Values come from the project-root .env file (copy .env.example) or real
+# environment variables, which take precedence.
+
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+
+app:
+  security:
+    public-api-docs: true
+  media:
+    storage: ${STORAGE_PROVIDER:LOCAL}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:http://localhost:8090/media}
+    local:
+      root-dir: ${MEDIA_LOCAL_DIR:./var/media}
+      upload-base-url: ${MEDIA_LOCAL_UPLOAD_BASE_URL:http://localhost:8090}
+  notification:
+    mail:
+      from-address: ${MAIL_FROM:no-reply@localhost.localdomain}
+    support-email: ${SUPPORT_EMAIL:support@localhost.localdomain}
+    storefront-url: ${STOREFRONT_URL:http://localhost:3000}
+    admin-console-url: ${ADMIN_CONSOLE_URL:http://localhost:3001}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+logging:
+  level:
+    com.biharibazaar.api: DEBUG

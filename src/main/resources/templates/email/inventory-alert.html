@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Inventory status for <strong th:text="${alert.date}">2026-11-28</strong> (warehouse time).</p>
+
+    <h3 style="margin:24px 0 8px;font-size:16px;">Low stock (<span th:text="${#lists.size(alert.lowStock)}">0</span>)</h3>
+    <p th:if="${#lists.isEmpty(alert.lowStock)}" style="color:#777;">Nothing below threshold.</p>
+    <table th:unless="${#lists.isEmpty(alert.lowStock)}" width="100%" cellpadding="6" cellspacing="0"
+           style="border-collapse:collapse;font-size:13px;">
+        <tr style="background:#faf3ec;text-align:left;">
+            <th>SKU</th><th>Product</th><th style="text-align:right;">Sellable</th><th style="text-align:right;">Threshold</th>
+        </tr>
+        <tr th:each="item : ${alert.lowStock}" style="border-top:1px solid #eee;">
+            <td th:text="${item.sku}">SKU</td>
+            <td th:text="${item.productName + ' ' + item.variantName}">Product</td>
+            <td style="text-align:right;" th:text="${item.sellable}">0</td>
+            <td style="text-align:right;" th:text="${item.threshold}">10</td>
+        </tr>
+    </table>
+
+    <h3 style="margin:24px 0 8px;font-size:16px;">Near expiry (<span th:text="${#lists.size(alert.nearExpiry)}">0</span>)</h3>
+    <p th:if="${#lists.isEmpty(alert.nearExpiry)}" style="color:#777;">No batches close to expiry.</p>
+    <table th:unless="${#lists.isEmpty(alert.nearExpiry)}" width="100%" cellpadding="6" cellspacing="0"
+           style="border-collapse:collapse;font-size:13px;">
+        <tr style="background:#faf3ec;text-align:left;">
+            <th>SKU</th><th>Batch</th><th>Expiry</th><th style="text-align:right;">Days</th><th style="text-align:right;">Free qty</th>
+        </tr>
+        <tr th:each="batch : ${alert.nearExpiry}" style="border-top:1px solid #eee;">
+            <td th:text="${batch.sku}">SKU</td>
+            <td th:text="${batch.batchNo}">B1</td>
+            <td th:text="${batch.expiryDate}">2026-12-01</td>
+            <td style="text-align:right;" th:text="${batch.daysToExpiry}">3</td>
+            <td style="text-align:right;" th:text="${batch.qtyFree}">5</td>
+        </tr>
+    </table>
+
+    <p style="margin:28px 0;">
+        <a th:href="${adminUrl}"
+           style="background:#8a3b12;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">Open admin console</a>
+    </p>
+</th:block>
+</body>
+</html>

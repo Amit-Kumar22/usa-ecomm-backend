@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>Your email is verified and your account is ready. Thekua, sattu, makhana and more, packed fresh in
+        Bihar and shipped to your door.</p>
+    <p style="margin:28px 0;">
+        <a th:href="${shopUrl}"
+           style="background:#8a3b12;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">Start shopping</a>
+    </p>
+</th:block>
+</body>
+</html>

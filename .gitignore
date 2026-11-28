@@ -1,0 +1,37 @@
+# Build
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Local media uploads
+var/
+
+# Logs
+logs/
+*.log
+*.log.gz
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+out/
+bin/
+
+# OS
+.DS_Store
+Thumbs.db
