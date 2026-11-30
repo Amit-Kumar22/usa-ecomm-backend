@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>We refunded <strong th:text="${amount}">10.00 USD</strong> for order
+        <strong th:text="${orderNumber}">ORD-2026-000001</strong> through PayPal.</p>
+    <p>If you paid by card, your bank may need a few days to show it.</p>
+</th:block>
+</body>
+</html>

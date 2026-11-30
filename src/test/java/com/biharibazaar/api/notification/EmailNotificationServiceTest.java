@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -86,6 +87,24 @@ class EmailNotificationServiceTest {
         service.sendPasswordChanged(new NotificationService.Recipient("x@example.com", "X"));
 
         verify(emailSender).send(any());
+    }
+
+    @Test
+    void orderEmailsShowTheirDetailsAndEscapeHtml() {
+        NotificationService.Recipient asha = new NotificationService.Recipient("asha@example.com", "Asha");
+        service.sendOrderConfirmation(asha, new OrderEmail("ORD-2026-000001",
+                List.of(new OrderEmail.Item("<b>Thekua</b> (500 g)", 2, "25.98 USD")),
+                List.of(new OrderEmail.Amount("Shipping", "35.50 USD")), "73.15 USD",
+                List.of("Asha Kumari", "Edison, NJ 08817"), "7–12 business days"));
+        service.sendRefundIssued(asha, "ORD-2026-000001", "10.00 USD");
+        service.sendOrderReviewAlert(asha, "ORD-2026-000001", "Different amount");
+
+        ArgumentCaptor<EmailMessage> messages = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailSender, org.mockito.Mockito.times(3)).send(messages.capture());
+        assertThat(messages.getAllValues().get(0).htmlBody()).contains("ORD-2026-000001", "&lt;b&gt;Thekua", "x 2",
+                "35.50 USD", "73.15 USD", "Edison, NJ 08817", "business days");
+        assertThat(messages.getAllValues().get(1).htmlBody()).contains("10.00 USD", "ORD-2026-000001");
+        assertThat(messages.getAllValues().get(2).htmlBody()).contains("Different amount", "https://admin.example.com");
     }
 
     private EmailMessage captured() {

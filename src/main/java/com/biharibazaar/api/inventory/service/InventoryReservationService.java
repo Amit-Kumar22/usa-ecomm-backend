@@ -19,9 +19,16 @@ public interface InventoryReservationService {
     ReservationResult reserve(String orderReference, List<ReservationLine> lines);
 
     /**
-     * Payment received: keeps the hold until dispatch (no expiry).
+     * Keeps the hold until dispatch, without expiry. Call it before taking money, not after. Idempotent.
+     *
+     * @return false when the order no longer holds any stock
      */
-    void confirm(String orderReference);
+    boolean confirm(String orderReference);
+
+    /**
+     * The payment did not go through: a confirmed hold can expire again at the given time.
+     */
+    void resumeExpiry(String orderReference, Instant expiresAt);
 
     /**
      * Returns held stock to sale. Idempotent.

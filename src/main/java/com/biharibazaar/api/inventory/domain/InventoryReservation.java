@@ -69,6 +69,14 @@ public class InventoryReservation extends BaseEntity {
         this.expiresAt = null;
     }
 
+    /**
+     * Undoes {@link #confirm()}: the hold can expire again.
+     */
+    public void resumeExpiry(Instant newExpiresAt) {
+        this.status = ReservationStatus.ACTIVE;
+        this.expiresAt = Objects.requireNonNull(newExpiresAt);
+    }
+
     public void close(ReservationStatus finalStatus, String reason, Instant now) {
         this.status = finalStatus;
         this.closeReason = reason;

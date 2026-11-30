@@ -43,6 +43,14 @@ app:
       city: Patna
       region: Bihar
       postal-code: "800013"
+  payment:
+    paypal:
+      web:
+        return-url: http://localhost:3000/payment/return
+        cancel-url: http://localhost:3000/payment/cancel
+      android:
+        return-url: testapp://payment/return
+        cancel-url: testapp://payment/cancel
   media:
     storage: LOCAL
     public-base-url: http://localhost/media

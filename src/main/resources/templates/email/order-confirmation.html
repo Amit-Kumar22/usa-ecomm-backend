@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>Thank you! We received your payment for order <strong th:text="${order.orderNumber}">ORD-2026-000001</strong>.</p>
+    <table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:14px;">
+        <tr th:each="item : ${order.items}" style="border-top:1px solid #eee;">
+            <td th:text="${item.name + ' x ' + item.quantity}">Thekua (500 g) x 2</td>
+            <td style="text-align:right;" th:text="${item.total}">25.98 USD</td>
+        </tr>
+        <tr th:each="amount : ${order.amounts}" style="border-top:1px solid #eee;color:#777;">
+            <td th:text="${amount.label}">Shipping</td>
+            <td style="text-align:right;" th:text="${amount.value}">35.50 USD</td>
+        </tr>
+        <tr style="border-top:2px solid #8a3b12;font-weight:bold;">
+            <td>Total paid</td>
+            <td style="text-align:right;" th:text="${order.total}">73.15 USD</td>
+        </tr>
+    </table>
+    <p>Import duties are included, so there is nothing to pay on delivery.</p>
+    <p><strong>Delivering to</strong><br/>
+        <th:block th:each="line : ${order.addressLines}"><span th:text="${line}">12 Main Street</span><br/></th:block></p>
+    <p>Estimated delivery: <span th:text="${order.deliveryEstimate}">7-12 business days</span></p>
+</th:block>
+</body>
+</html>

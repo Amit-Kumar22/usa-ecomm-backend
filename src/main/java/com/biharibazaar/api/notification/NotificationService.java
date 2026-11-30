@@ -21,6 +21,15 @@ public interface NotificationService {
 
     void sendPasswordChanged(Recipient recipient);
 
+    void sendOrderConfirmation(Recipient recipient, OrderEmail order);
+
+    void sendRefundIssued(Recipient recipient, String orderNumber, String amount);
+
+    /**
+     * Tells an admin that an order needs attention.
+     */
+    void sendOrderReviewAlert(Recipient recipient, String orderNumber, String reason);
+
     void sendInventoryAlert(Recipient recipient, InventoryAlert alert);
 
     record Recipient(String email, String name) {

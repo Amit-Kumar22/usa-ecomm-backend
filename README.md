@@ -92,6 +92,14 @@ mvn test              # unit tests only, no Docker needed
 | `SHIPPING_EXPRESS_MIN_DAYS`, `_MAX_DAYS` | no | all | EXPRESS delivery estimate in business days. Default `3` and `5` |
 | `ORDER_MIN_VALUE_USD` | no | all | Least goods value at selling prices, before a coupon. Default `0.00` (no minimum) |
 | `ORDER_MAX_WEIGHT_G` | no | all | Heaviest package accepted, including the box. Default `20000` |
+| `PAYPAL_MODE` | no | all | `sandbox` (default) or `live` |
+| `PAYMENT_ALLOW_LIVE` | live | all | Safety switch. With `PAYPAL_MODE=live` the app does not start unless this is `true`. Default `false` |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | payments | all | REST app credentials for the chosen mode. Without them the app starts, and payment endpoints answer `503 PAYMENTS_NOT_CONFIGURED` |
+| `PAYPAL_WEBHOOK_ID` | webhooks | all | Id of the webhook in the same REST app. Without it webhooks are refused |
+| `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | web | all | Website pages PayPal returns to. Must be `https` in live mode |
+| `PAYPAL_ANDROID_RETURN_URL`, `PAYPAL_ANDROID_CANCEL_URL` | Android | all | Deep links of the Android app |
+| `PAYMENT_ALERT_EMAILS` | no | all | Who is told about orders that need review; empty = all active ADMIN/SUPER_ADMIN users |
+| `PAYMENT_RECONCILE_MIN_AGE` | no | all | Reconciliation leaves newer payments alone. Default `5m` |
 | `STORAGE_PROVIDER` | no | all | `LOCAL` (disk, local default) or `S3` (prod default: AWS S3, Cloudflare R2, DigitalOcean Spaces) |
 | `STORAGE_PUBLIC_BASE_URL` | prod | all | CDN/bucket base URL images are served from. Local default `http://localhost:8090/media` |
 | `STORAGE_BUCKET` | S3 | all | Bucket name |
@@ -104,7 +112,6 @@ mvn test              # unit tests only, no Docker needed
 | `LOG_PATH` | no | prod | Log directory. Default `/var/log/biharibazaar-api` |
 | `MYSQL_DATABASE`, `MYSQL_ROOT_PASSWORD`, `MYSQL_HOST_PORT` | compose | — | Used only by `docker-compose.yml` |
 
-The payments phase adds `PAYPAL_MODE` (`sandbox` or `live`), `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_RETURN_URL` and `PAYPAL_CANCEL_URL`. See `.env.example`.
 
 ## Authentication
 
@@ -172,6 +179,100 @@ Before the first order an admin must set the **shipping zones and rates**, the *
 | `Idempotency-Key` | Required on `POST /orders` and kept for 24 hours. The same key and body return the same order in its current state, with `Idempotent-Replayed: true`. A different body gives `422 IDEMPOTENCY_KEY_REUSED`. A failed attempt does not use up the key. |
 | Unpaid orders | Payable until `payment.expiresAt` (the stock hold, 15 minutes). A job then marks them `EXPIRED`, releases the stock and coupon, and returns the items to the cart. |
 
+## Payments (PayPal)
+
+Order logic uses only the `PaymentGateway` interface; `PayPalPaymentGateway` implements it with plain
+REST calls. Card data never reaches this API.
+
+| Item | Behaviour |
+|---|---|
+| Who decides | An order becomes `PAID` only after the server has read a `COMPLETED` capture from PayPal and checked its amount, currency and `custom_id`. The browser or app can never mark it paid. |
+| Totals | `item_total` = goods at selling prices, `handling` = packaging, `tax_total` = import duties + customs fees + sales tax. PayPal requires `tax_total` to equal the sum of unit tax x quantity, so a line whose tax does not divide evenly is sent as two entries. |
+| Stock and money | Before each capture the stock hold is made permanent and the order is marked with a capture token. The hold can expire again only when PayPal has clearly not taken the money. While the result is unknown (`confirming: true`), the order cannot expire, be cancelled or be paid again. |
+| Retries | Customers can try again until the deadline. Each new attempt closes the old one (`CANCELLED`, reason `SUPERSEDED`), which can then no longer be captured by this API. |
+| Pending | `PAYMENT_PENDING_REVIEW` keeps the stock until PayPal decides. |
+| Problems | Wrong amount, currency or reference, a payment after expiry, lost stock, a refund made in PayPal before we recorded the payment, and chargebacks put the order `ON_HOLD`. A duplicate payment only flags the order. Admins get an email, and `GET /admin/payments` shows `orderReviewReason`. **Never ship an `ON_HOLD` order.** |
+| Webhooks | The exact body is verified with PayPal, stored once per event id, answered with 200 and processed in the background. Capture events only trigger reading the current state, so late or repeated events are harmless. Failed processing is tried up to 12 times. |
+| Refunds | `Idempotency-Key` is required. Requested amounts count towards the limit straight away, under a lock. A full refund returns stock that has not been shipped. Partial refunds never change stock. Refunds made in the PayPal dashboard are imported from webhooks. The reason is shown to the customer. |
+| Reconciliation | Every 15 minutes, compares unfinished payments and refunds with PayPal. |
+| HTTP | The access token is cached until 60 seconds before it expires. Network errors and 5xx are tried up to 3 times with the same `PayPal-Request-Id`; 4xx never. Timeouts: 5 s to connect, 15 s to read. |
+| Outbox | `OrderPaidEvent`, `OrderRefundedEvent` and `OrderReviewRequiredEvent` are saved with the change and delivered at least once, so listeners must accept repeats. Emails are sent from these events. As with all emails here, a failure at the mail server is logged and not tried again. |
+| Privacy | Logs contain only PayPal ids, statuses, error names and debug ids. The payer's email is stored and shown only to admins. Stored webhook bodies can contain personal data, so protect database backups. |
+
+Order states: `PENDING_PAYMENT` → `PAID`, `PAYMENT_PENDING_REVIEW`, `ON_HOLD` or `EXPIRED`. After payment:
+`PARTIALLY_REFUNDED`, `REFUNDED` or `ON_HOLD`. Unpaid orders are cancelled automatically as `EXPIRED`.
+
+### Website (PayPal JS SDK)
+
+```js
+let key = crypto.randomUUID();                       // keep it when retrying after a 503
+
+paypal.Buttons({
+  createOrder: async () => {
+    const payment = await api.post(`/orders/${orderId}/paypal/create`, { platform: 'WEB' },
+                                   { headers: { 'Idempotency-Key': key } });
+    key = crypto.randomUUID();                       // the next attempt is a new payment
+    return payment.paypalOrderId;
+  },
+  onApprove: (data) => api.post(`/orders/${orderId}/paypal/capture`, { paypalOrderId: data.orderID }).then(showState),
+  onCancel: (data) => api.post(`/orders/${orderId}/paypal/cancel`, { paypalOrderId: data.orderID }),
+}).render('#paypal');
+```
+
+`api.post` stands for your own client: it sends the access token and returns the JSON body. Load the SDK with
+the **client id** only; the secret must stay on the server. In `showState`, show success only when
+`orderStatus` is `PAID`. While `confirming` is true or `orderStatus` is `PAYMENT_PENDING_REVIEW`, keep reading
+`GET /orders/{id}/payment-status`. After `422 PAYMENT_DECLINED`, start a new payment; do not call the SDK's
+`actions.restart()`, because the declined payment is closed.
+
+### Android (React Native)
+
+1. Call `/paypal/create` with `"platform": "ANDROID"`, save the order id and open `approveUrl` in Custom Tabs.
+2. PayPal adds `token` (the PayPal order id) to the return link. Use it only as `paypalOrderId` in
+   `/paypal/capture`. Other apps can open your deep link too, so it never proves that a payment was made.
+3. On the cancel link call `/paypal/cancel`. If the app is closed midway, read `/payment-status` when it opens.
+
+PayPal's API schema allows any URI as a return URL. Check your custom scheme in the sandbox; if PayPal refuses
+it, use verified `https` App Links. No code change is needed.
+
+### PayPal Sandbox testing
+
+1. **REST app:** in the [PayPal Developer Dashboard](https://developer.paypal.com/dashboard/) choose *Sandbox*, open
+   *Apps & Credentials* and create a REST app. Copy its client id and secret.
+2. **Accounts:** under *Testing Tools → Sandbox Accounts* you need one **Business** (seller, linked to the REST app)
+   and one **Personal** (buyer) account. Pay with the Personal account's email and password.
+3. **Webhook:** PayPal needs a public `https` address on port 443, so `http://<ip>:8090` does not work.
+   - Server: `https://api.<domain>/api/v1/payments/webhook/paypal`
+   - Local: run `cloudflared tunnel --url http://localhost:8090` (or `ngrok http 8090`) and add
+     `/api/v1/payments/webhook/paypal` to the address it prints.
+
+   In the REST app add a webhook with these events and copy its **Webhook ID**: `CHECKOUT.ORDER.APPROVED`,
+   `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.PENDING`, `PAYMENT.CAPTURE.DENIED`, `PAYMENT.CAPTURE.DECLINED`,
+   `PAYMENT.CAPTURE.REFUNDED` and `PAYMENT.CAPTURE.REVERSED`. Update the webhook when the tunnel address changes.
+4. **Settings:** set the `PAYPAL_*` variables and restart. The log says `PayPal payments are enabled (SANDBOX)`.
+5. **Test:**
+
+| Test | How | Expected |
+|---|---|---|
+| Success | Create, approve as the buyer, capture | `PAID`, stock `CONFIRMED`, one confirmation email |
+| Webhook only | Approve, but do not call capture | `PAID` after the webhook |
+| Cancel | Cancel on the PayPal page, then call cancel | Payment `CANCELLED`; order still payable, then `EXPIRED` |
+| Decline | Use PayPal's sandbox card or negative testing for `INSTRUMENT_DECLINED` | `422 PAYMENT_DECLINED`; a new payment works |
+| Card | Pay with the *Debit or Credit Card* button | `PAID`. Check this before launch; availability depends on the account and country |
+| Refund | `POST /admin/orders/{id}/refunds`, partial and then full | Seen in both sandbox accounts; `PARTIALLY_REFUNDED`, then `REFUNDED` |
+| Dashboard refund | Refund in the sandbox Business account | Listed in `GET /admin/payments` with `requestedBy: PAYPAL` |
+
+**Webhook simulator:** PayPal documents that its simulator's mock events cannot be verified through the
+verification API. Our endpoint therefore answers **400 `WEBHOOK_REJECTED`** to them. That is correct and shows that
+unverified events are refused. To test processing, use real sandbox payments, and resend their events from the
+dashboard's webhook event list to test repeats.
+
+### Going live
+
+Use the credentials and webhook of the **live** REST app, set `https` return URLs, and then set
+`PAYPAL_MODE=live` and `PAYMENT_ALLOW_LIVE=true`. First finish or expire all sandbox payments, remove test
+products and orders, put the API behind HTTPS, and take one small real payment and refund it.
+
 ## Folder structure
 
 ```
@@ -190,14 +291,16 @@ src/main/java/com/biharibazaar/api
 │   ├── error/         ErrorCode, ApiException family, ProblemDetailFactory, GlobalExceptionHandler
 │   ├── web/           PageResponse, ApiResponse, ApiPaths, HttpHeaderNames
 │   ├── tracing/       RequestTraceFilter (X-Request-Id → MDC traceId)
-│   └── idempotency/   Idempotency-Key storage
+│   ├── outbox/        events saved with the change and delivered by a job
+│   └── idempotency/   Idempotency-Key storage for orders
 ├── config/            AppProperties, Clock, JPA auditing, cache, OpenAPI
 ├── security/          SecurityConfig, CORS, roles, auditor, 401/403 problem writer
 ├── cart/              user and guest carts, merge, wishlist
 ├── pricing/           price breakdown, coupons, import duties, sales tax
 ├── shipping/          parcel weights, zones, rate table, ShippingRateProvider
 ├── order/             checkout preview, order creation, expiry of unpaid orders
-├── payment/ review/ audit/
+├── payment/           PaymentGateway, PayPal, captures, refunds, webhooks, reconciliation
+├── review/ audit/
 src/main/resources
 ├── application.yml, application-{local,test,prod}.yml
 ├── logback-spring.xml
@@ -222,7 +325,9 @@ Each feature module is laid out as `controller → service (interface + impl) �
   Add new codes to `ErrorCode`, and never rename existing ones.
 - Every endpoint needs `@Valid` input, `@PreAuthorize`, the correct status codes, and OpenAPI
   `@Operation`/`@ApiResponse` annotations.
-- `POST /orders` and the payment endpoints accept an `Idempotency-Key` header, stored in `idempotency_keys`.
+- `POST /orders`, starting a payment and refunds need an `Idempotency-Key` header. It is stored in
+  `idempotency_keys`, `payments` and `refunds`. Capture and cancel are safe to repeat without one.
+- Never call an external service inside a database transaction.
 
 **Persistence**
 - Entities extend `BaseEntity`. Use Lombok `@Getter` (plus `@Setter`, `@Builder` only where needed).

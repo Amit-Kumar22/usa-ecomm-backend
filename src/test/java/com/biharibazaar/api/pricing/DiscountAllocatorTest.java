@@ -44,4 +44,11 @@ class DiscountAllocatorTest {
         assertThatThrownBy(() -> DiscountAllocator.allocate(301, new long[]{100, 200}))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void splitMayExceedWeightsAndFallsBackToEqualShares() {
+        assertThat(DiscountAllocator.split(1001, new long[]{1, 1})).containsExactly(501, 500);
+        assertThat(DiscountAllocator.split(5, new long[]{0, 0})).containsExactly(3, 2);
+        assertThat(DiscountAllocator.split(0, new long[]{0})).containsExactly(0);
+    }
 }

@@ -3,6 +3,7 @@ package com.biharibazaar.api.notification.email;
 import com.biharibazaar.api.config.AsyncConfig;
 import com.biharibazaar.api.notification.InventoryAlert;
 import com.biharibazaar.api.notification.NotificationService;
+import com.biharibazaar.api.notification.OrderEmail;
 import com.biharibazaar.api.notification.config.NotificationProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -76,6 +77,27 @@ public class EmailNotificationService implements NotificationService {
         deliver(recipient, properties.brandName() + " inventory alert: " + alert.lowStock().size() + " low stock, "
                         + alert.nearExpiry().size() + " near expiry", "email/inventory-alert",
                 Map.of("alert", alert, "adminUrl", properties.adminConsoleUrl()));
+    }
+
+    @Async(AsyncConfig.NOTIFICATION_EXECUTOR)
+    @Override
+    public void sendOrderConfirmation(Recipient recipient, OrderEmail order) {
+        deliver(recipient, "Your " + properties.brandName() + " order " + order.orderNumber(), "email/order-confirmation",
+                Map.of("order", order));
+    }
+
+    @Async(AsyncConfig.NOTIFICATION_EXECUTOR)
+    @Override
+    public void sendRefundIssued(Recipient recipient, String orderNumber, String amount) {
+        deliver(recipient, "Refund for order " + orderNumber, "email/refund-issued",
+                Map.of("orderNumber", orderNumber, "amount", amount));
+    }
+
+    @Async(AsyncConfig.NOTIFICATION_EXECUTOR)
+    @Override
+    public void sendOrderReviewAlert(Recipient recipient, String orderNumber, String reason) {
+        deliver(recipient, "Action needed: order " + orderNumber, "email/order-review",
+                Map.of("orderNumber", orderNumber, "reason", reason, "adminUrl", properties.adminConsoleUrl()));
     }
 
     private void deliver(Recipient recipient, String subject, String template, Map<String, Object> variables) {

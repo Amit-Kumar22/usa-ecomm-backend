@@ -2,6 +2,7 @@ package com.biharibazaar.api.order.service;
 
 import com.biharibazaar.api.cart.domain.Cart;
 import com.biharibazaar.api.cart.service.CartStore;
+import com.biharibazaar.api.common.crypto.Sha256;
 import com.biharibazaar.api.common.error.BusinessRuleException;
 import com.biharibazaar.api.common.error.ConflictException;
 import com.biharibazaar.api.common.error.ErrorCode;
@@ -35,12 +36,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.Optional;
 
 /**
@@ -185,11 +182,6 @@ public class CheckoutServiceImpl implements CheckoutService {
         String coupon = request.couponCode() == null ? "" : CouponServiceImpl.normalize(request.couponCode());
         String canonical = String.join("\n", request.addressId(), request.serviceLevel().name(), coupon,
                 request.expectedTotal().stripTrailingZeros().toPlainString());
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is not available", ex);
-        }
+        return Sha256.hex(canonical);
     }
 }

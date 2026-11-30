@@ -17,6 +17,12 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
 
     Optional<CustomerOrder> findByPublicIdAndUserId(String publicId, Long userId);
 
+    Optional<CustomerOrder> findByPublicId(String publicId);
+
+    /** Only the id, so that the order is first loaded under its lock. */
+    @Query("select o.id from CustomerOrder o where o.publicId = :publicId")
+    Optional<Long> findIdByPublicId(@Param("publicId") String publicId);
+
     boolean existsByUserIdAndStatusNot(Long userId, OrderStatus status);
 
     long countByUserIdAndStatus(Long userId, OrderStatus status);
@@ -24,6 +30,7 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     @Query("""
             select o.id as id, o.userId as userId from CustomerOrder o
             where o.status = com.biharibazaar.api.order.domain.OrderStatus.PENDING_PAYMENT and o.paymentExpiresAt <= :now
+              and o.captureToken is null
             order by o.paymentExpiresAt""")
     List<DueOrder> findDue(@Param("now") Instant now, Pageable pageable);
 

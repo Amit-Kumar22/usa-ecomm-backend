@@ -2,6 +2,7 @@ package com.biharibazaar.api.support;
 
 import com.biharibazaar.api.auth.google.GoogleIdTokenVerifier;
 import com.biharibazaar.api.notification.NotificationService;
+import com.biharibazaar.api.payment.gateway.PaymentGateway;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * Base class for integration tests: full application on a random port against a real MySQL.
- * Outbound email and Google token verification are replaced with mocks; every subclass shares one
+ * Outbound email, Google token verification and PayPal are replaced with mocks; every subclass shares one
  * application context.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -29,6 +30,9 @@ public abstract class AbstractIntegrationTest {
 
     @MockitoBean
     protected GoogleIdTokenVerifier googleIdTokenVerifier;
+
+    @MockitoBean
+    protected PaymentGateway paymentGateway;
 
     @Autowired
     protected TestRestTemplate restTemplate;

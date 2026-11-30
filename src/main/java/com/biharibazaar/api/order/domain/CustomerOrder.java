@@ -20,6 +20,7 @@ import lombok.Getter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,7 +29,7 @@ import java.util.Objects;
 
 /**
  * A customer's order. Prices, duties, weights, products and the address are copied when it is placed
- * and never change; only its status does. Orders are never deleted.
+ * and never change; only its status and payment fields do. Orders are never deleted.
  */
 @Getter
 @Entity
@@ -128,6 +129,24 @@ public class CustomerOrder extends BaseEntity {
     @Column(name = "payment_expires_at", nullable = false, updatable = false)
     private Instant paymentExpiresAt;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "capture_token", length = 36)
+    private String captureToken;
+
+    @Column(name = "capture_started_at")
+    private Instant captureStartedAt;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "review_reason", length = 32)
+    private OrderReviewReason reviewReason;
+
+    @Column(name = "review_flagged_at")
+    private Instant reviewFlaggedAt;
+
     @Column(name = "expired_at")
     private Instant expiredAt;
 
@@ -197,10 +216,90 @@ public class CustomerOrder extends BaseEntity {
     }
 
     /**
+     * True while a capture is running or its result is unknown. Money may already have been taken, so the
+     * order cannot expire and no other payment can start.
+     */
+    public boolean isCaptureInProgress() {
+        return captureToken != null;
+    }
+
+    public boolean isCaptureStale(Instant now, Duration lease) {
+        return captureToken != null && !now.isBefore(captureStartedAt.plus(lease));
+    }
+
+    /**
+     * @param token identifies this attempt, so that an earlier one can no longer end it
+     */
+    public void beginCapture(String token, Instant now) {
+        this.captureToken = Objects.requireNonNull(token);
+        this.captureStartedAt = now;
+    }
+
+    public void endCapture() {
+        this.captureToken = null;
+        this.captureStartedAt = null;
+    }
+
+    public boolean isAwaitingPayment() {
+        return status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PAYMENT_PENDING_REVIEW;
+    }
+
+    public void awaitPaymentReview() {
+        requireStatus(OrderStatus.PENDING_PAYMENT);
+        this.status = OrderStatus.PAYMENT_PENDING_REVIEW;
+    }
+
+    /**
+     * The payment under review was declined. The original payment deadline still applies.
+     */
+    public void returnToPendingPayment() {
+        requireStatus(OrderStatus.PAYMENT_PENDING_REVIEW);
+        this.status = OrderStatus.PENDING_PAYMENT;
+    }
+
+    public void markPaid(Instant now) {
+        if (!isAwaitingPayment()) {
+            throw new IllegalStateException("Order " + orderNumber + " cannot be paid while " + status);
+        }
+        this.status = OrderStatus.PAID;
+        this.paidAt = now;
+    }
+
+    /**
+     * Asks an admin to look at the order without changing its status.
+     */
+    public void flagForReview(OrderReviewReason reason, Instant now) {
+        this.reviewReason = Objects.requireNonNull(reason);
+        this.reviewFlaggedAt = now;
+    }
+
+    public void putOnHold(OrderReviewReason reason, Instant now) {
+        flagForReview(reason, now);
+        this.status = OrderStatus.ON_HOLD;
+    }
+
+    /**
+     * Follows a completed refund. An order on hold stays there after a partial refund.
+     */
+    public void recordRefund(boolean full) {
+        if (full) {
+            this.status = OrderStatus.REFUNDED;
+        } else if (status != OrderStatus.ON_HOLD) {
+            this.status = OrderStatus.PARTIALLY_REFUNDED;
+        }
+    }
+
+    private void requireStatus(OrderStatus required) {
+        if (status != required) {
+            throw new IllegalStateException("Order " + orderNumber + " is " + status + ", not " + required);
+        }
+    }
+
+    /**
      * @return false when there is nothing to expire
      */
     public boolean expire(Instant now) {
-        if (status != OrderStatus.PENDING_PAYMENT || now.isBefore(paymentExpiresAt)) {
+        if (status != OrderStatus.PENDING_PAYMENT || isCaptureInProgress() || now.isBefore(paymentExpiresAt)) {
             return false;
         }
         this.status = OrderStatus.EXPIRED;

@@ -77,10 +77,19 @@ public class InventoryReservationServiceImpl implements InventoryReservationServ
     }
 
     @Override
-    public void confirm(String orderReference) {
+    public boolean confirm(String orderReference) {
+        return withRetry(() -> transactions.execute(status -> {
+            List<InventoryReservation> held = open(orderReference);
+            held.stream().filter(r -> r.getStatus() == ReservationStatus.ACTIVE).forEach(InventoryReservation::confirm);
+            return !held.isEmpty();
+        }));
+    }
+
+    @Override
+    public void resumeExpiry(String orderReference, Instant expiresAt) {
         withRetry(() -> transactions.execute(status -> {
-            open(orderReference).stream().filter(r -> r.getStatus() == ReservationStatus.ACTIVE)
-                    .forEach(InventoryReservation::confirm);
+            open(orderReference).stream().filter(r -> r.getStatus() == ReservationStatus.CONFIRMED)
+                    .forEach(r -> r.resumeExpiry(expiresAt));
             return null;
         }));
     }

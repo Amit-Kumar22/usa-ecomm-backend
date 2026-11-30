@@ -82,7 +82,20 @@ public enum ErrorCode {
     ORDER_TOO_HEAVY(HttpStatus.UNPROCESSABLE_ENTITY, "Order too heavy"),
     CHECKOUT_TOTAL_CHANGED(HttpStatus.CONFLICT, "Order total changed"),
     TOO_MANY_PENDING_ORDERS(HttpStatus.CONFLICT, "Too many unpaid orders"),
-    IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_ENTITY, "Idempotency key reused");
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_ENTITY, "Idempotency key reused"),
+
+    // Payments
+    ORDER_NOT_PAYABLE(HttpStatus.CONFLICT, "Order cannot be paid"),
+    PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT, "Payment in progress"),
+    PAYMENT_NOT_APPROVED(HttpStatus.CONFLICT, "Payment not approved"),
+    PAYMENT_DECLINED(HttpStatus.UNPROCESSABLE_ENTITY, "Payment declined"),
+    PAYMENT_REJECTED(HttpStatus.BAD_GATEWAY, "Payment could not be started"),
+    PAYMENT_GATEWAY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Payment service unavailable"),
+    PAYMENTS_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Payments not configured"),
+    WEBHOOK_REJECTED(HttpStatus.BAD_REQUEST, "Webhook rejected"),
+    ORDER_NOT_REFUNDABLE(HttpStatus.CONFLICT, "Order cannot be refunded"),
+    REFUND_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Refund limit exceeded"),
+    REFUND_REJECTED(HttpStatus.UNPROCESSABLE_ENTITY, "Refund rejected");
 
     private final HttpStatus status;
     private final String title;

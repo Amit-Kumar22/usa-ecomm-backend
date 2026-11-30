@@ -6,6 +6,7 @@ import com.biharibazaar.api.common.web.ApiPaths;
 import com.biharibazaar.api.config.AppProperties;
 import com.biharibazaar.api.media.config.MediaProperties;
 import com.biharibazaar.api.media.config.MediaStorageConfig;
+import com.biharibazaar.api.payment.controller.PaymentWebhookController;
 import com.biharibazaar.api.security.ratelimit.RateLimitFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -109,6 +110,8 @@ public class SecurityConfig {
                     auth.requestMatchers(ApiPaths.PUBLIC + "/**").permitAll();
                     // Guests have carts too; method security protects /cart/merge.
                     auth.requestMatchers(CartController.BASE_PATH, CartController.BASE_PATH + "/**").permitAll();
+                    // PayPal sends no token; each webhook is verified with PayPal instead.
+                    auth.requestMatchers(HttpMethod.POST, PaymentWebhookController.PAYPAL_PATH).permitAll();
                     auth.requestMatchers(ApiPaths.ADMIN + "/**")
                             .hasAnyRole(Role.ADMIN.name(), Role.SUPER_ADMIN.name(), Role.SUPPORT.name());
                     auth.requestMatchers(ApiPaths.WAREHOUSE + "/**")

@@ -6,21 +6,15 @@ import com.biharibazaar.api.inventory.repository.InventoryReportRepository;
 import com.biharibazaar.api.inventory.repository.StockBatchRepository;
 import com.biharibazaar.api.notification.InventoryAlert;
 import com.biharibazaar.api.notification.NotificationService;
-import com.biharibazaar.api.security.Role;
-import com.biharibazaar.api.user.domain.User;
-import com.biharibazaar.api.user.domain.UserStatus;
-import com.biharibazaar.api.user.repository.UserRepository;
-import com.biharibazaar.api.user.repository.UserSpecifications;
+import com.biharibazaar.api.user.service.AdminRecipients;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,7 +30,7 @@ public class InventoryAlertService {
 
     private final InventoryReportRepository reportRepository;
     private final StockBatchRepository batchRepository;
-    private final UserRepository userRepository;
+    private final AdminRecipients adminRecipients;
     private final VariantDirectory variants;
     private final SellabilityPolicy sellabilityPolicy;
     private final NotificationService notificationService;
@@ -76,25 +70,10 @@ public class InventoryAlertService {
             log.info("Inventory alert: nothing to report");
             return 0;
         }
-        List<NotificationService.Recipient> recipients = recipients();
+        List<NotificationService.Recipient> recipients = adminRecipients.resolve(properties.alertRecipients());
         recipients.forEach(recipient -> notificationService.sendInventoryAlert(recipient, alert));
         log.info("Inventory alert sent to {} recipient(s): {} low stock, {} near expiry", recipients.size(),
                 alert.lowStock().size(), alert.nearExpiry().size());
         return recipients.size();
-    }
-
-    private List<NotificationService.Recipient> recipients() {
-        List<String> configured = properties.alertRecipients().stream().filter(email -> !email.isBlank()).toList();
-        if (!configured.isEmpty()) {
-            return configured.stream().map(email -> new NotificationService.Recipient(email.strip(), null)).toList();
-        }
-        Map<String, NotificationService.Recipient> admins = new LinkedHashMap<>();
-        for (Role role : List.of(Role.SUPER_ADMIN, Role.ADMIN)) {
-            Specification<User> spec = Specification.allOf(UserSpecifications.hasRole(role),
-                    UserSpecifications.hasStatus(UserStatus.ACTIVE));
-            userRepository.findAll(spec).forEach(user ->
-                    admins.putIfAbsent(user.getEmail(), new NotificationService.Recipient(user.getEmail(), user.getFullName())));
-        }
-        return List.copyOf(admins.values());
     }
 }

@@ -248,6 +248,32 @@ app:
     idempotency-key-ttl: 24h
     expire-unpaid-every: PT1M
     purge-keys-cron: "0 45 3 * * *"
+  outbox:
+    dispatch-every: PT5S
+  payment:
+    # Safety switch: PAYPAL_MODE=live refuses to start unless this is true.
+    allow-live: ${PAYMENT_ALLOW_LIVE:false}
+    alert-recipients: ${PAYMENT_ALERT_EMAILS:}
+    capture-lease: 5m
+    reconcile-every: PT15M
+    reconcile-min-age: ${PAYMENT_RECONCILE_MIN_AGE:5m}
+    event-retry-every: PT1M
+    paypal:
+      mode: ${PAYPAL_MODE:sandbox}
+      client-id: ${PAYPAL_CLIENT_ID:}
+      client-secret: ${PAYPAL_CLIENT_SECRET:}
+      webhook-id: ${PAYPAL_WEBHOOK_ID:}
+      brand-name: ${app.notification.brand-name}
+      web:
+        return-url: ${PAYPAL_RETURN_URL:}
+        cancel-url: ${PAYPAL_CANCEL_URL:}
+      android:
+        return-url: ${PAYPAL_ANDROID_RETURN_URL:}
+        cancel-url: ${PAYPAL_ANDROID_CANCEL_URL:}
+      connect-timeout: 5s
+      read-timeout: 15s
+      max-attempts: 3
+      retry-backoff: 300ms
   rate-limit:
     enabled: true
     max-tracked-clients: 100000
@@ -291,6 +317,16 @@ app:
         methods: [POST]
         patterns: [/api/v1/checkout/**, /api/v1/orders]
         capacity: 30
+        period: 1m
+      - name: payment
+        methods: [POST]
+        patterns: [/api/v1/orders/*/paypal/*]
+        capacity: 30
+        period: 1m
+      - name: payment-webhook
+        methods: [POST]
+        patterns: [/api/v1/payments/webhook/*]
+        capacity: 300
         period: 1m
       - name: public
         methods: []
