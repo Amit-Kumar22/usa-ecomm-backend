@@ -38,9 +38,10 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 10)
+@Order(RateLimitFilter.ORDER)
 public class RateLimitFilter extends OncePerRequestFilter {
 
+    public static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
     public static final String REMAINING_HEADER = "X-RateLimit-Remaining";
 
     private final boolean enabled;

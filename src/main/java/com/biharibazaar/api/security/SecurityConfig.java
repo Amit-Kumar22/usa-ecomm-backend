@@ -6,9 +6,12 @@ import com.biharibazaar.api.common.web.ApiPaths;
 import com.biharibazaar.api.config.AppProperties;
 import com.biharibazaar.api.media.config.MediaProperties;
 import com.biharibazaar.api.media.config.MediaStorageConfig;
+import com.biharibazaar.api.security.ratelimit.RateLimitFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.boot.actuate.health.HealthEndpoint;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -31,6 +34,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 
 import java.util.Arrays;
 
@@ -126,8 +130,24 @@ public class SecurityConfig {
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(cors.maxAgeSeconds());
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // "//api/..." is rejected as malformed; its error needs CORS headers too, or browsers hide it.
         source.registerCorsConfiguration("/api/**", configuration);
+        source.registerCorsConfiguration("//api/**", configuration);
         return source;
+    }
+
+    /**
+     * Applies CORS before the rate limiter and the security chain, so that their error responses (429,
+     * rejected URLs) carry CORS headers as well. Without them a browser reports a CORS error instead of
+     * the real one. The security chain applies the same rules again, which adds nothing.
+     */
+    @Bean
+    public FilterRegistrationBean<CorsFilter> earlyCorsFilter(
+            @Qualifier("corsConfigurationSource") CorsConfigurationSource corsConfigurationSource) {
+        FilterRegistrationBean<CorsFilter> registration =
+                new FilterRegistrationBean<>(new CorsFilter(corsConfigurationSource));
+        registration.setOrder(RateLimitFilter.ORDER - 1);
+        return registration;
     }
 
     private static RequestMatcher publicAuthEndpoints() {
