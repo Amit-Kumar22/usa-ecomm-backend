@@ -61,7 +61,28 @@ public enum ErrorCode {
 
     // Inventory & procurement
     INSUFFICIENT_STOCK(HttpStatus.CONFLICT, "Insufficient stock"),
-    BATCH_ALREADY_EXISTS(HttpStatus.CONFLICT, "Batch already exists");
+    BATCH_ALREADY_EXISTS(HttpStatus.CONFLICT, "Batch already exists"),
+
+    // Cart & wishlist
+    PRODUCT_UNAVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Product unavailable"),
+    MAX_QUANTITY_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Maximum quantity exceeded"),
+    CART_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Cart limit reached"),
+    WISHLIST_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Wishlist limit reached"),
+
+    // Pricing, shipping & checkout
+    COUPON_CODE_ALREADY_EXISTS(HttpStatus.CONFLICT, "Coupon code already in use"),
+    COUPON_NOT_APPLICABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Coupon not applicable"),
+    SHIPPING_ZONE_CONFLICT(HttpStatus.CONFLICT, "Shipping zone conflict"),
+    SHIPPING_UNAVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "Shipping unavailable"),
+    DUTY_RATE_ALREADY_EXISTS(HttpStatus.CONFLICT, "Duty rate already exists"),
+    DUTIES_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Import duties not configured"),
+    CART_EMPTY(HttpStatus.UNPROCESSABLE_ENTITY, "Cart is empty"),
+    CART_NOT_READY(HttpStatus.UNPROCESSABLE_ENTITY, "Cart needs attention"),
+    MIN_ORDER_VALUE_NOT_MET(HttpStatus.UNPROCESSABLE_ENTITY, "Minimum order value not met"),
+    ORDER_TOO_HEAVY(HttpStatus.UNPROCESSABLE_ENTITY, "Order too heavy"),
+    CHECKOUT_TOTAL_CHANGED(HttpStatus.CONFLICT, "Order total changed"),
+    TOO_MANY_PENDING_ORDERS(HttpStatus.CONFLICT, "Too many unpaid orders"),
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_ENTITY, "Idempotency key reused");
 
     private final HttpStatus status;
     private final String title;

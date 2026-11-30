@@ -16,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
@@ -215,7 +216,14 @@ public class InventoryReservationServiceImpl implements InventoryReservationServ
         return new ReservationResult(orderReference, expiresAt, allocations);
     }
 
+    /**
+     * Retries only when this call owns its transaction. Inside a caller's transaction a deadlock has
+     * already rolled back the caller's work, so the caller must retry the whole unit.
+     */
     private <T> T withRetry(Supplier<T> action) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            return action.get();
+        }
         for (int attempt = 1; ; attempt++) {
             try {
                 return action.get();

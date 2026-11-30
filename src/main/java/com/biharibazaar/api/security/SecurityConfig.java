@@ -1,6 +1,7 @@
 package com.biharibazaar.api.security;
 
 import com.biharibazaar.api.auth.controller.AuthController;
+import com.biharibazaar.api.cart.controller.CartController;
 import com.biharibazaar.api.common.web.ApiPaths;
 import com.biharibazaar.api.config.AppProperties;
 import com.biharibazaar.api.media.config.MediaProperties;
@@ -102,6 +103,8 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.OPTIONS, ApiPaths.V1 + "/**").permitAll();
                     auth.requestMatchers(publicAuthEndpoints).permitAll();
                     auth.requestMatchers(ApiPaths.PUBLIC + "/**").permitAll();
+                    // Guests have carts too; method security protects /cart/merge.
+                    auth.requestMatchers(CartController.BASE_PATH, CartController.BASE_PATH + "/**").permitAll();
                     auth.requestMatchers(ApiPaths.ADMIN + "/**")
                             .hasAnyRole(Role.ADMIN.name(), Role.SUPER_ADMIN.name(), Role.SUPPORT.name());
                     auth.requestMatchers(ApiPaths.WAREHOUSE + "/**")

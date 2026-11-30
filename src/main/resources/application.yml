@@ -140,8 +140,8 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
     allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
-    allowed-headers: Authorization,Content-Type,Accept,Idempotency-Key,X-Request-Id
-    exposed-headers: X-Request-Id,Location
+    allowed-headers: Authorization,Content-Type,Accept,Idempotency-Key,X-Request-Id,X-Cart-Token
+    exposed-headers: X-Request-Id,Location,Idempotent-Replayed,Retry-After
     max-age-seconds: 3600
   security:
     public-api-docs: false
@@ -221,6 +221,33 @@ app:
       contact-name: ${ORIGIN_WAREHOUSE_CONTACT_NAME:}
       contact-phone: ${ORIGIN_WAREHOUSE_CONTACT_PHONE:}
       contact-email: ${ORIGIN_WAREHOUSE_CONTACT_EMAIL:}
+  cart:
+    max-lines: 50
+    guest-cart-ttl: 30d
+    purge-cron: "0 30 3 * * *"
+    max-wishlist-items: 200
+  pricing:
+    packaging-fee: ${PACKAGING_FEE_USD:0.00}
+    # Blank: shipping is never free.
+    free-shipping-threshold: ${FREE_SHIPPING_THRESHOLD_USD:}
+    free-shipping-service-levels: STANDARD
+  shipping:
+    box-weight-g: ${SHIPPING_BOX_WEIGHT_G:250}
+    volumetric-divisor: 5000
+    delivery-estimates:
+      STANDARD:
+        min-business-days: ${SHIPPING_STANDARD_MIN_DAYS:7}
+        max-business-days: ${SHIPPING_STANDARD_MAX_DAYS:12}
+      EXPRESS:
+        min-business-days: ${SHIPPING_EXPRESS_MIN_DAYS:3}
+        max-business-days: ${SHIPPING_EXPRESS_MAX_DAYS:5}
+  order:
+    min-order-value: ${ORDER_MIN_VALUE_USD:0.00}
+    max-weight-g: ${ORDER_MAX_WEIGHT_G:20000}
+    max-pending-per-user: 3
+    idempotency-key-ttl: 24h
+    expire-unpaid-every: PT1M
+    purge-keys-cron: "0 45 3 * * *"
   rate-limit:
     enabled: true
     max-tracked-clients: 100000
@@ -253,6 +280,16 @@ app:
       - name: auth-other
         methods: []
         patterns: [/api/v1/auth/**]
+        capacity: 30
+        period: 1m
+      - name: cart
+        methods: []
+        patterns: [/api/v1/cart/**]
+        capacity: 120
+        period: 1m
+      - name: checkout
+        methods: [POST]
+        patterns: [/api/v1/checkout/**, /api/v1/orders]
         capacity: 30
         period: 1m
       - name: public

@@ -45,8 +45,12 @@ public class BatchStockAvailabilityService implements StockAvailabilityService {
         return result;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public Map<Long, Long> sellableQuantities(Collection<Long> variantIds) {
+        if (variantIds.isEmpty()) {
+            return Map.of();
+        }
         return batchRepository.sellableByVariant(variantIds, sellabilityPolicy.cutoffDate()).stream()
                 .collect(Collectors.toMap(StockBatchRepository.VariantSellable::getVariantId,
                         row -> row.getSellable() == null ? 0L : row.getSellable()));

@@ -39,7 +39,8 @@ public class DocumentNumberService {
     public enum DocumentType {
         PURCHASE_ORDER("PO"),
         GOODS_RECEIPT("GRN"),
-        SUPPLIER("SUP");
+        SUPPLIER("SUP"),
+        ORDER("ORD");
 
         private final String prefix;
 

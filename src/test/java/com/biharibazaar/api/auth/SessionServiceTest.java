@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 class SessionServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
-    private static final ClientInfo CLIENT = new ClientInfo("203.0.113.7", "JUnit");
+    private static final ClientInfo CLIENT = new ClientInfo("203.0.113.7", "JUnit", null);
 
     private final RefreshTokenRepository repository = mock(RefreshTokenRepository.class);
     private final AccessTokenIssuer accessTokenIssuer = mock(AccessTokenIssuer.class);
@@ -55,7 +55,8 @@ class SessionServiceTest {
                 new AuthProperties.BootstrapAdmin(null, null, "Admin"));
         tokenHasher = new TokenHasher(properties);
         sessionService = new SessionService(repository, accessTokenIssuer, tokenHasher, properties,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), event -> {
+        });
         user = User.registerWithPassword("a@example.com", "A", null, "hash", false, NOW);
         user.markEmailVerified(NOW);
         when(accessTokenIssuer.issue(anyString(), anyCollection()))

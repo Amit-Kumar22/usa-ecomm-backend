@@ -193,6 +193,16 @@ public class CatalogMapper {
                 .orElse(null);
     }
 
+    /**
+     * The variant's own image, otherwise the product's primary image.
+     */
+    public String variantImageUrl(ProductVariant variant) {
+        return variant.getProduct().liveImages().stream()
+                .filter(image -> variant.equals(image.getVariant())).findFirst()
+                .map(image -> urlResolver.url(image.getAsset()))
+                .orElseGet(() -> primaryImageUrl(variant.getProduct()));
+    }
+
     private static String assetId(MediaAsset asset) {
         return asset == null ? null : asset.getPublicId();
     }

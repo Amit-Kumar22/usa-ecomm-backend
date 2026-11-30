@@ -61,7 +61,13 @@ public class ApiClient {
     }
 
     public Response exchange(HttpMethod method, String path, Object body, String accessToken) {
+        return exchange(method, path, body, accessToken, Map.of());
+    }
+
+    public Response exchange(HttpMethod method, String path, Object body, String accessToken,
+                             Map<String, String> extraHeaders) {
         HttpHeaders headers = new HttpHeaders();
+        extraHeaders.forEach(headers::set);
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON, MediaType.APPLICATION_PROBLEM_JSON));
         if (accessToken != null) {

@@ -1,0 +1,75 @@
+package com.biharibazaar.api.pricing.service;
+
+import com.biharibazaar.api.common.error.ApiException;
+import com.biharibazaar.api.common.money.Currencies;
+import com.biharibazaar.api.common.money.Money;
+import com.biharibazaar.api.pricing.config.PricingProperties;
+import com.biharibazaar.api.shipping.domain.ServiceLevel;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.IntStream;
+
+/**
+ * Order of calculation: item discounts, coupon, free shipping, duties on the discounted goods, then
+ * sales tax. Every percentage is rounded half up to the cent: duties per line, and tax once per order.
+ */
+@Service
+@RequiredArgsConstructor
+public class PricingServiceImpl implements PricingService {
+
+    private final CouponService couponService;
+    private final DutyCalculator dutyCalculator;
+    private final SalesTaxCalculator salesTaxCalculator;
+    private final PricingProperties properties;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = ApiException.class)
+    public PriceBreakdown price(PricingRequest request) {
+        List<PricingLine> lines = request.lines();
+        Money zero = Money.zero(Currencies.SELLING);
+        Money subtotal = sum(lines.stream().map(line -> line.regularUnitPrice().times(line.quantity())).toList());
+        Money selling = sum(lines.stream().map(PricingLine::total).toList());
+
+        CouponService.CouponDiscount coupon = request.couponCode() == null || request.couponCode().isBlank() ? null
+                : couponService.evaluate(request.couponCode(), request.userId(), lines, request.lockCoupon());
+        List<Money> couponShares = coupon == null ? lines.stream().map(line -> zero).toList() : coupon.perLine();
+        Money couponDiscount = sum(couponShares);
+        Money goods = selling.minus(couponDiscount);
+
+        Money shipping = shippingFee(request.serviceLevel(), request.shippingFee(), goods);
+        Money packaging = Money.ofMajor(properties.packagingFee(), Currencies.SELLING);
+
+        List<DutyCalculator.Goods> dutiable = IntStream.range(0, lines.size())
+                .mapToObj(i -> new DutyCalculator.Goods(lines.get(i).hsCode(), lines.get(i).total().minus(couponShares.get(i))))
+                .toList();
+        DutyCalculator.Assessment duties = dutyCalculator.assess(dutiable);
+        Money importDuties = sum(duties.perLine().stream().map(DutyCalculator.LineDuty::duty).toList());
+        Money tax = salesTaxCalculator.calculate(new SalesTaxCalculator.TaxableOrder(request.stateCode(), request.zip(),
+                goods, shipping.plus(packaging), importDuties.plus(duties.customsFees())));
+
+        List<PriceBreakdown.Line> pricedLines = IntStream.range(0, lines.size())
+                .mapToObj(i -> new PriceBreakdown.Line(lines.get(i).variantId(), couponShares.get(i), dutiable.get(i).value(),
+                        duties.perLine().get(i).ratePercent(), duties.perLine().get(i).duty()))
+                .toList();
+        Money total = goods.plus(shipping).plus(packaging).plus(importDuties).plus(duties.customsFees()).plus(tax);
+        return new PriceBreakdown(subtotal, subtotal.minus(selling), couponDiscount, shipping,
+                shipping.isLessThan(request.shippingFee()), packaging, importDuties, duties.customsFees(), tax, total,
+                coupon == null ? null : new PriceBreakdown.AppliedCoupon(coupon.couponId(), coupon.code()), pricedLines);
+    }
+
+    @Override
+    public Money shippingFee(ServiceLevel level, Money providerPrice, Money goods) {
+        boolean free = properties.freeShippingThreshold() != null
+                && properties.freeShippingServiceLevels().contains(level)
+                && !goods.isLessThan(Money.ofMajor(properties.freeShippingThreshold(), Currencies.SELLING));
+        return free ? Money.zero(Currencies.SELLING) : providerPrice;
+    }
+
+    private static Money sum(List<Money> amounts) {
+        return amounts.stream().reduce(Money.zero(Currencies.SELLING), Money::plus);
+    }
+}

@@ -8,6 +8,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -22,6 +23,15 @@ public final class CurrentUser {
 
     public static String publicId() {
         return authentication().getName();
+    }
+
+    /**
+     * The caller's public id, or empty for an anonymous request.
+     */
+    public static Optional<String> optionalPublicId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication == null || !authentication.isAuthenticated() || TRUST_RESOLVER.isAnonymous(authentication)
+                ? Optional.empty() : Optional.of(authentication.getName());
     }
 
     public static Set<Role> roles() {

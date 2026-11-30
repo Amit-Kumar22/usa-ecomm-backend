@@ -12,9 +12,11 @@ import com.biharibazaar.api.common.web.ClientInfo;
 import com.biharibazaar.api.security.TokenHasher;
 import com.biharibazaar.api.security.jwt.AccessTokenIssuer;
 import com.biharibazaar.api.user.domain.User;
+import com.biharibazaar.api.user.domain.UserSignedInEvent;
 import com.biharibazaar.api.user.domain.UserStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,8 +48,12 @@ public class SessionService {
     private final TokenHasher tokenHasher;
     private final AuthProperties authProperties;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AuthTokensResponse start(User user, ClientInfo client) {
+        if (client != null && client.guestCartToken() != null) {
+            eventPublisher.publishEvent(new UserSignedInEvent(user.getPublicId(), client.guestCartToken()));
+        }
         return issue(user, UUID.randomUUID().toString(), client).response();
     }
 
