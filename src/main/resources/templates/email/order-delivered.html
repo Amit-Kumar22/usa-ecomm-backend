@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>A parcel for order <strong th:text="${orderNumber}">ORD-2026-000001</strong> was delivered. Enjoy!</p>
+    <p>If something is damaged, wrong or missing, keep the food and its packaging, take photos and report it soon from your
+        order page.</p>
+</th:block>
+</body>
+</html>

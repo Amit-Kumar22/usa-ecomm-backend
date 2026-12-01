@@ -40,7 +40,8 @@ public class DocumentNumberService {
         PURCHASE_ORDER("PO"),
         GOODS_RECEIPT("GRN"),
         SUPPLIER("SUP"),
-        ORDER("ORD");
+        ORDER("ORD"),
+        INVOICE("INV");
 
         private final String prefix;
 

@@ -74,7 +74,8 @@ public class OrderViews {
                 ? new OrderResponse.Payment(o.getPublicId(), o.getOrderNumber(), MoneyResponse.of(o.total()),
                 o.getPaymentExpiresAt())
                 : null;
-        return new OrderResponse(o.getPublicId(), o.getOrderNumber(), o.getStatus(), items, address(o.getShippingAddress()),
+        return new OrderResponse(o.getPublicId(), o.getOrderNumber(), o.getStatus(), o.getPaymentStatus(), items,
+                address(o.getShippingAddress()),
                 o.getServiceLevel(),
                 DeliveryEstimateResponse.of(o.getDeliveryMinBusinessDays(), o.getDeliveryMaxBusinessDays()),
                 o.getCouponCode(),
@@ -95,7 +96,7 @@ public class OrderViews {
         return DeliveryEstimateResponse.of(quote.estimate().minBusinessDays(), quote.estimate().maxBusinessDays());
     }
 
-    private static ShippingAddressResponse address(ShippingAddress a) {
+    public static ShippingAddressResponse address(ShippingAddress a) {
         return new ShippingAddressResponse(a.getFullName(), a.getPhone(), a.getLine1(), a.getLine2(), a.getCity(),
                 a.getStateCode(), a.getZip(), a.getCountryCode());
     }

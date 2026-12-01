@@ -1,6 +1,7 @@
 package com.biharibazaar.api.order.dto;
 
 import com.biharibazaar.api.catalog.dto.MoneyResponse;
+import com.biharibazaar.api.order.domain.OrderPaymentStatus;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.shipping.domain.ServiceLevel;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,6 +14,7 @@ public record OrderResponse(
         String publicId,
         @Schema(example = "ORD-2026-000001") String orderNumber,
         @Schema(example = "PENDING_PAYMENT") OrderStatus status,
+        @Schema(description = "How much was paid or refunded", example = "UNPAID") OrderPaymentStatus paymentStatus,
         List<OrderItemResponse> items,
         ShippingAddressResponse shippingAddress,
         ServiceLevel serviceLevel,

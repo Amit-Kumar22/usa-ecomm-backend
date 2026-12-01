@@ -536,7 +536,8 @@ class PaymentFlowIT extends AbstractIntegrationTest {
             assertThat(partial.json().path("status").asText()).isEqualTo("COMPLETED");
         }
         verify(paymentGateway, times(1)).refund(any(), any(), any(), any(), any());
-        assertThat(orderStatus(order)).isEqualTo("PARTIALLY_REFUNDED");
+        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderPaymentStatus(order)).isEqualTo("PARTIALLY_REFUNDED");
         assertThat(reserved(order)).isEqualTo(2);
         assertThat(refund(order, key, "11.00", null).errorCode()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
         assertThat(refund(order, UUID.randomUUID().toString(), "63.16", null).errorCode()).isEqualTo("REFUND_LIMIT_EXCEEDED");
@@ -603,7 +604,8 @@ class PaymentFlowIT extends AbstractIntegrationTest {
         assertThat(count("refunds r JOIN orders o ON o.id = r.order_id WHERE o.public_id = '" + order.id + "'")).isEqualTo(1);
         assertThat(refund(order, key, "50.00", null).json().path("status").asText()).isEqualTo("COMPLETED");
         verify(paymentGateway, times(1)).refund(any(), any(), any(), any(), any());
-        assertThat(orderStatus(order)).isEqualTo("PARTIALLY_REFUNDED");
+        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderPaymentStatus(order)).isEqualTo("PARTIALLY_REFUNDED");
     }
 
     @Test
@@ -619,7 +621,8 @@ class PaymentFlowIT extends AbstractIntegrationTest {
         when(paymentGateway.getRefundStatus(anyString())).thenAnswer(call -> new GatewayRefund(call.getArgument(0),
                 RefundStatus.COMPLETED, Money.ofMinor(500, "USD"), refundId, null));
         reconcile();
-        assertThat(orderStatus(order)).isEqualTo("PARTIALLY_REFUNDED");
+        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderPaymentStatus(order)).isEqualTo("PARTIALLY_REFUNDED");
 
         when(paymentGateway.refund(any(), any(), any(), any(), any())).thenThrow(failure(PaymentGatewayException.Kind.REJECTED));
         assertThat(refund(order, UUID.randomUUID().toString(), "60.00", null).errorCode()).isEqualTo("REFUND_REJECTED");
@@ -795,6 +798,10 @@ class PaymentFlowIT extends AbstractIntegrationTest {
 
     private String orderStatus(Order order) {
         return jdbc.queryForObject("SELECT status FROM orders WHERE public_id = ?", String.class, order.id);
+    }
+
+    private String orderPaymentStatus(Order order) {
+        return jdbc.queryForObject("SELECT payment_status FROM orders WHERE public_id = ?", String.class, order.id);
     }
 
     private String reviewReason(Order order) {

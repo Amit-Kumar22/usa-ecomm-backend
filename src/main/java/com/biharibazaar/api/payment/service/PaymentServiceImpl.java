@@ -172,6 +172,7 @@ public class PaymentServiceImpl implements PaymentService {
                     : paymentRepository.findFirstByOrderIdAndSettlesOrderTrue(order.getId())
                     .or(() -> paymentRepository.findFirstByOrderIdOrderByIdDesc(order.getId()));
             return new PaymentStatusResponse(order.getPublicId(), order.getOrderNumber(), order.getStatus(),
+                    order.getPaymentStatus(),
                     MoneyResponse.of(order.total()), order.isPayable(Instant.now(clock)) && !order.isCaptureInProgress(),
                     order.getPaymentExpiresAt(), order.isCaptureInProgress(),
                     payment.map(p -> new PaymentStatusResponse.PaymentAttempt(p.getPaypalOrderId(), p.getStatus(),

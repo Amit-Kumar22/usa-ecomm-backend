@@ -14,6 +14,8 @@ import com.biharibazaar.api.inventory.service.ReservationLine;
 import com.biharibazaar.api.inventory.service.ReservationResult;
 import com.biharibazaar.api.order.config.OrderProperties;
 import com.biharibazaar.api.order.domain.CustomerOrder;
+import com.biharibazaar.api.order.domain.OrderActor;
+import com.biharibazaar.api.order.domain.OrderStateMachine;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.order.domain.ShippingAddress;
 import com.biharibazaar.api.order.dto.CheckoutPreviewRequest;
@@ -59,6 +61,7 @@ public class CheckoutServiceImpl implements CheckoutService {
     private final InventoryReservationService reservationService;
     private final CouponService couponService;
     private final CustomerOrderRepository orderRepository;
+    private final OrderStateMachine stateMachine;
     private final IdempotencyRecordRepository idempotencyRepository;
     private final DocumentNumberService documentNumbers;
     private final OrderViews views;
@@ -68,7 +71,8 @@ public class CheckoutServiceImpl implements CheckoutService {
 
     public CheckoutServiceImpl(CheckoutCalculator calculator, CartStore cartStore, UserLookup userLookup,
                                InventoryReservationService reservationService, CouponService couponService,
-                               CustomerOrderRepository orderRepository, IdempotencyRecordRepository idempotencyRepository,
+                               CustomerOrderRepository orderRepository, OrderStateMachine stateMachine,
+                               IdempotencyRecordRepository idempotencyRepository,
                                DocumentNumberService documentNumbers, OrderViews views, OrderProperties properties,
                                Clock clock, PlatformTransactionManager transactionManager) {
         this.calculator = calculator;
@@ -77,6 +81,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         this.reservationService = reservationService;
         this.couponService = couponService;
         this.orderRepository = orderRepository;
+        this.stateMachine = stateMachine;
         this.idempotencyRepository = idempotencyRepository;
         this.documentNumbers = documentNumbers;
         this.views = views;
@@ -152,6 +157,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             order.addItem(quote.lines().get(i).variant(), quote.lines().get(i).quantity(), price.lines().get(i));
         }
         orderRepository.saveAndFlush(order);
+        stateMachine.created(order, OrderActor.customer(userPublicId));
         if (price.coupon() != null) {
             couponService.redeem(price.coupon().id(), user.getId(), order.getId(), price.couponDiscount());
         }

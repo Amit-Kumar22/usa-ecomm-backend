@@ -6,6 +6,8 @@ import com.biharibazaar.api.pricing.service.CustomerOrderHistory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 @RequiredArgsConstructor
 public class OrderHistory implements CustomerOrderHistory {
@@ -14,6 +16,6 @@ public class OrderHistory implements CustomerOrderHistory {
 
     @Override
     public boolean hasOrders(Long userId) {
-        return orderRepository.existsByUserIdAndStatusNot(userId, OrderStatus.EXPIRED);
+        return orderRepository.existsByUserIdAndStatusNotIn(userId, List.of(OrderStatus.EXPIRED, OrderStatus.CANCELLED));
     }
 }

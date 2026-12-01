@@ -250,6 +250,13 @@ app:
     purge-keys-cron: "0 45 3 * * *"
   outbox:
     dispatch-every: PT5S
+  fulfilment:
+    # Food cannot be shipped without an FDA Prior Notice confirmation number.
+    require-prior-notice: ${FULFILMENT_REQUIRE_PRIOR_NOTICE:true}
+  issue:
+    # How long after delivery customers can report a problem.
+    report-window: ${ISSUE_REPORT_WINDOW:7d}
+    max-photos: 5
   payment:
     # Safety switch: PAYPAL_MODE=live refuses to start unless this is true.
     allow-live: ${PAYMENT_ALLOW_LIVE:false}
@@ -322,6 +329,16 @@ app:
         methods: [POST]
         patterns: [/api/v1/orders/*/paypal/*]
         capacity: 30
+        period: 1m
+      - name: order-issues
+        methods: [POST]
+        patterns: [/api/v1/orders/*/issues, /api/v1/orders/*/issue-photos]
+        capacity: 30
+        period: 10m
+      - name: order-cancel
+        methods: [POST]
+        patterns: [/api/v1/orders/*/cancel]
+        capacity: 10
         period: 1m
       - name: payment-webhook
         methods: [POST]

@@ -50,6 +50,16 @@ public class CustomerOrder extends BaseEntity {
     @Column(name = "status", nullable = false, length = 24)
     private OrderStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "payment_status", nullable = false, length = 24)
+    private OrderPaymentStatus paymentStatus;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "held_from", length = 24)
+    private OrderStatus heldFrom;
+
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3, updatable = false)
     private String currency;
@@ -147,6 +157,18 @@ public class CustomerOrder extends BaseEntity {
     @Column(name = "review_flagged_at")
     private Instant reviewFlaggedAt;
 
+    @Column(name = "shipped_at")
+    private Instant shippedAt;
+
+    @Column(name = "delivered_at")
+    private Instant deliveredAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
     @Column(name = "expired_at")
     private Instant expiredAt;
 
@@ -163,6 +185,7 @@ public class CustomerOrder extends BaseEntity {
         this.orderNumber = Objects.requireNonNull(orderNumber);
         this.userId = Objects.requireNonNull(userId);
         this.status = OrderStatus.PENDING_PAYMENT;
+        this.paymentStatus = OrderPaymentStatus.UNPAID;
         this.shippingAddress = Objects.requireNonNull(shippingAddress);
         this.currency = price.total().currency();
         this.itemsSubtotalMinor = price.itemsSubtotal().amountMinor();
@@ -244,25 +267,8 @@ public class CustomerOrder extends BaseEntity {
         return status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PAYMENT_PENDING_REVIEW;
     }
 
-    public void awaitPaymentReview() {
-        requireStatus(OrderStatus.PENDING_PAYMENT);
-        this.status = OrderStatus.PAYMENT_PENDING_REVIEW;
-    }
-
-    /**
-     * The payment under review was declined. The original payment deadline still applies.
-     */
-    public void returnToPendingPayment() {
-        requireStatus(OrderStatus.PAYMENT_PENDING_REVIEW);
-        this.status = OrderStatus.PENDING_PAYMENT;
-    }
-
-    public void markPaid(Instant now) {
-        if (!isAwaitingPayment()) {
-            throw new IllegalStateException("Order " + orderNumber + " cannot be paid while " + status);
-        }
-        this.status = OrderStatus.PAID;
-        this.paidAt = now;
+    public void changePaymentStatus(OrderPaymentStatus newStatus) {
+        this.paymentStatus = Objects.requireNonNull(newStatus);
     }
 
     /**
@@ -273,37 +279,35 @@ public class CustomerOrder extends BaseEntity {
         this.reviewFlaggedAt = now;
     }
 
-    public void putOnHold(OrderReviewReason reason, Instant now) {
-        flagForReview(reason, now);
-        this.status = OrderStatus.ON_HOLD;
+    public void recordCancelReason(String reason) {
+        this.cancelReason = reason;
     }
 
     /**
-     * Follows a completed refund. An order on hold stays there after a partial refund.
+     * True when the payment deadline has passed and nothing is being captured.
      */
-    public void recordRefund(boolean full) {
-        if (full) {
-            this.status = OrderStatus.REFUNDED;
-        } else if (status != OrderStatus.ON_HOLD) {
-            this.status = OrderStatus.PARTIALLY_REFUNDED;
-        }
-    }
-
-    private void requireStatus(OrderStatus required) {
-        if (status != required) {
-            throw new IllegalStateException("Order " + orderNumber + " is " + status + ", not " + required);
-        }
+    public boolean isExpirable(Instant now) {
+        return status == OrderStatus.PENDING_PAYMENT && !isCaptureInProgress() && !now.isBefore(paymentExpiresAt);
     }
 
     /**
-     * @return false when there is nothing to expire
+     * Only for {@link OrderStateMachine}, which checks and records the change.
+     *
+     * @param newHeldFrom where the order continues after a hold, or null
      */
-    public boolean expire(Instant now) {
-        if (status != OrderStatus.PENDING_PAYMENT || isCaptureInProgress() || now.isBefore(paymentExpiresAt)) {
-            return false;
+    void changeStatus(OrderStatus newStatus, OrderStatus newHeldFrom, Instant now) {
+        this.status = Objects.requireNonNull(newStatus);
+        this.heldFrom = newHeldFrom;
+        switch (newStatus) {
+            case PAID -> this.paidAt = this.paidAt == null ? now : this.paidAt;
+            case SHIPPED -> this.shippedAt = this.shippedAt == null ? now : this.shippedAt;
+            // Again after a correction, so that customers keep the full time to report problems.
+            case DELIVERED -> this.deliveredAt = now;
+            case CANCELLED -> this.cancelledAt = now;
+            case EXPIRED -> this.expiredAt = now;
+            default -> {
+                // The other statuses have no time of their own; the history has it.
+            }
         }
-        this.status = OrderStatus.EXPIRED;
-        this.expiredAt = now;
-        return true;
     }
 }

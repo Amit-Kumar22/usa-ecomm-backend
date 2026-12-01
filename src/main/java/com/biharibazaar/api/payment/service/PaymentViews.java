@@ -22,6 +22,7 @@ public class PaymentViews {
 
     public AdminPaymentResponse payment(Payment p, CustomerOrder order, List<Refund> refunds) {
         return new AdminPaymentResponse(p.getPublicId(), order.getPublicId(), order.getOrderNumber(), order.getStatus(),
+                order.getPaymentStatus(),
                 order.getReviewReason(), p.getStatus(), p.getPlatform(), p.getPaypalOrderId(), p.getPaypalCaptureId(),
                 p.getPayerId(), p.getPayerEmail(), MoneyResponse.of(p.amount()),
                 p.isCaptured() ? MoneyResponse.of(p.capturedAmount()) : null,

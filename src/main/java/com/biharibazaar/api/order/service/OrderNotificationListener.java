@@ -6,13 +6,12 @@ import com.biharibazaar.api.notification.OrderEmail;
 import com.biharibazaar.api.order.domain.CustomerOrder;
 import com.biharibazaar.api.order.domain.ShippingAddress;
 import com.biharibazaar.api.order.dto.DeliveryEstimateResponse;
+import com.biharibazaar.api.order.event.OrderCancelledEvent;
 import com.biharibazaar.api.order.event.OrderPaidEvent;
 import com.biharibazaar.api.order.event.OrderRefundedEvent;
 import com.biharibazaar.api.order.event.OrderReviewRequiredEvent;
 import com.biharibazaar.api.order.repository.CustomerOrderRepository;
 import com.biharibazaar.api.payment.config.PaymentProperties;
-import com.biharibazaar.api.user.domain.UserStatus;
-import com.biharibazaar.api.user.repository.UserRepository;
 import com.biharibazaar.api.user.service.AdminRecipients;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -20,7 +19,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -31,7 +29,7 @@ import java.util.stream.Stream;
 public class OrderNotificationListener {
 
     private final CustomerOrderRepository orderRepository;
-    private final UserRepository userRepository;
+    private final CustomerRecipients customerRecipients;
     private final AdminRecipients adminRecipients;
     private final NotificationService notificationService;
     private final PaymentProperties paymentProperties;
@@ -39,12 +37,18 @@ public class OrderNotificationListener {
     @EventListener
     public void onPaid(OrderPaidEvent event) {
         CustomerOrder order = require(event.orderId());
-        customer(order).ifPresent(recipient -> notificationService.sendOrderConfirmation(recipient, email(order)));
+        customerRecipients.forOrder(event.orderId()).ifPresent(recipient -> notificationService.sendOrderConfirmation(recipient, email(order)));
+    }
+
+    @EventListener
+    public void onCancelled(OrderCancelledEvent event) {
+        customerRecipients.forOrder(event.orderId()).ifPresent(recipient ->
+                notificationService.sendOrderCancelled(recipient, event.orderNumber(), event.refundStarted()));
     }
 
     @EventListener
     public void onRefunded(OrderRefundedEvent event) {
-        customer(require(event.orderId())).ifPresent(recipient -> notificationService.sendRefundIssued(recipient,
+        customerRecipients.forOrder(event.orderId()).ifPresent(recipient -> notificationService.sendRefundIssued(recipient,
                 event.orderNumber(), Money.ofMinor(event.amountMinor(), event.currency()).toString()));
     }
 
@@ -57,12 +61,6 @@ public class OrderNotificationListener {
     private CustomerOrder require(String orderId) {
         return orderRepository.findByPublicId(orderId)
                 .orElseThrow(() -> new IllegalStateException("Order " + orderId + " does not exist"));
-    }
-
-    private Optional<NotificationService.Recipient> customer(CustomerOrder order) {
-        return userRepository.findById(order.getUserId())
-                .filter(user -> user.getStatus() != UserStatus.DELETED)
-                .map(user -> new NotificationService.Recipient(user.getEmail(), user.getFullName()));
     }
 
     private static OrderEmail email(CustomerOrder order) {

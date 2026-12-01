@@ -12,7 +12,7 @@ import java.util.Set;
  */
 public record StorefrontVariant(Long id, String publicId, String sku, String variantName, Long productId,
                                 String productPublicId, String productSlug, String productName, String imageUrl,
-                                Money price, Money compareAtPrice, int shippingWeightG, Integer lengthMm,
+                                Money price, Money compareAtPrice, int netWeightG, int shippingWeightG, Integer lengthMm,
                                 Integer widthMm, Integer heightMm, String hsCode, String countryOfOrigin,
                                 int maxQtyPerOrder, Set<Long> categoryIds, boolean purchasable) {
 

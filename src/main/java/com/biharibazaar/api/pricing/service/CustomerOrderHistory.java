@@ -6,7 +6,7 @@ package com.biharibazaar.api.pricing.service;
 public interface CustomerOrderHistory {
 
     /**
-     * @return true if the user has any order that did not expire unpaid
+     * @return true if the user has any order that did not expire or get cancelled
      */
     boolean hasOrders(Long userId);
 }

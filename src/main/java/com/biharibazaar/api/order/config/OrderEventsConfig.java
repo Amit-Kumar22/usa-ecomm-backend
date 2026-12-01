@@ -1,9 +1,12 @@
 package com.biharibazaar.api.order.config;
 
 import com.biharibazaar.api.common.outbox.OutboxEventType;
+import com.biharibazaar.api.order.event.OrderCancelledEvent;
+import com.biharibazaar.api.order.event.OrderDeliveredEvent;
 import com.biharibazaar.api.order.event.OrderPaidEvent;
 import com.biharibazaar.api.order.event.OrderRefundedEvent;
 import com.biharibazaar.api.order.event.OrderReviewRequiredEvent;
+import com.biharibazaar.api.order.event.OrderShippedEvent;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,6 +16,21 @@ public class OrderEventsConfig {
     @Bean
     public OutboxEventType orderPaidEventType() {
         return new OutboxEventType("ORDER_PAID", OrderPaidEvent.class);
+    }
+
+    @Bean
+    public OutboxEventType orderShippedEventType() {
+        return new OutboxEventType("ORDER_SHIPPED", OrderShippedEvent.class);
+    }
+
+    @Bean
+    public OutboxEventType orderDeliveredEventType() {
+        return new OutboxEventType("ORDER_DELIVERED", OrderDeliveredEvent.class);
+    }
+
+    @Bean
+    public OutboxEventType orderCancelledEventType() {
+        return new OutboxEventType("ORDER_CANCELLED", OrderCancelledEvent.class);
     }
 
     @Bean

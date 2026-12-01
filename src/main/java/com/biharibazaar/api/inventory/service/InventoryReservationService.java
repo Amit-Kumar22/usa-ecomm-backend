@@ -31,6 +31,11 @@ public interface InventoryReservationService {
     void resumeExpiry(String orderReference, Instant expiresAt);
 
     /**
+     * What an order holds from which batch; empty when it holds nothing.
+     */
+    List<ReservationResult.Allocation> allocations(String orderReference);
+
+    /**
      * Returns held stock to sale. Idempotent.
      */
     void release(String orderReference, String reason);

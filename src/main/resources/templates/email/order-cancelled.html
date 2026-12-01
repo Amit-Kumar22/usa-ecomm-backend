@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>Order <strong th:text="${orderNumber}">ORD-2026-000001</strong> was cancelled.</p>
+    <p th:if="${refundStarted}">We have started your refund through PayPal. You will get another email when it is complete.</p>
+</th:block>
+</body>
+</html>

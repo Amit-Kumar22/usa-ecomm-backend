@@ -5,7 +5,10 @@ import com.biharibazaar.api.cart.service.CartLine;
 import com.biharibazaar.api.cart.service.CartStore;
 import com.biharibazaar.api.inventory.service.InventoryReservationService;
 import com.biharibazaar.api.order.domain.CustomerOrder;
+import com.biharibazaar.api.order.domain.OrderActor;
 import com.biharibazaar.api.order.domain.OrderItem;
+import com.biharibazaar.api.order.domain.OrderStateMachine;
+import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.order.repository.CustomerOrderRepository;
 import com.biharibazaar.api.pricing.service.CouponService;
 import com.biharibazaar.api.user.domain.UserStatus;
@@ -35,16 +38,19 @@ public class OrderExpiryService {
     private final CouponService couponService;
     private final CartStore cartStore;
     private final UserRepository userRepository;
+    private final OrderStateMachine stateMachine;
     private final TransactionTemplate transactions;
 
     public OrderExpiryService(CustomerOrderRepository orderRepository, InventoryReservationService reservationService,
                               CouponService couponService, CartStore cartStore, UserRepository userRepository,
+                              OrderStateMachine stateMachine,
                               PlatformTransactionManager transactionManager) {
         this.orderRepository = orderRepository;
         this.reservationService = reservationService;
         this.couponService = couponService;
         this.cartStore = cartStore;
         this.userRepository = userRepository;
+        this.stateMachine = stateMachine;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -78,9 +84,10 @@ public class OrderExpiryService {
                 .filter(user -> user.getStatus() != UserStatus.DELETED)
                 .map(cartStore::lockForUser);
         CustomerOrder order = orderRepository.findByIdForUpdate(due.getId()).orElseThrow();
-        if (!order.expire(now)) {
+        if (!order.isExpirable(now)) {
             return false;
         }
+        stateMachine.transition(order, OrderStatus.EXPIRED, OrderActor.SYSTEM, "Not paid in time");
         reservationService.release(order.getOrderNumber(), "Order expired unpaid");
         couponService.release(order.getId());
         cart.ifPresent(locked -> cartStore.addAll(locked, order.getItems().stream()

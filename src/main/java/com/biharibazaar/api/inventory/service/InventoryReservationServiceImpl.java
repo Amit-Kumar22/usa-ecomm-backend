@@ -95,6 +95,11 @@ public class InventoryReservationServiceImpl implements InventoryReservationServ
     }
 
     @Override
+    public List<ReservationResult.Allocation> allocations(String orderReference) {
+        return transactions.execute(status -> result(orderReference, open(orderReference)).allocations());
+    }
+
+    @Override
     public void release(String orderReference, String reason) {
         withRetry(() -> transactions.execute(status -> {
             close(orderReference, ReservationStatus.RELEASED, reason);

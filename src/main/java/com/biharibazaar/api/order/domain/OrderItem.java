@@ -76,6 +76,9 @@ public class OrderItem extends BaseEntity {
     @Column(name = "import_duty_minor", nullable = false, updatable = false)
     private long importDutyMinor;
 
+    @Column(name = "net_weight_g", nullable = false, updatable = false)
+    private int netWeightG;
+
     @Column(name = "shipping_weight_g", nullable = false, updatable = false)
     private int shippingWeightG;
 
@@ -109,6 +112,7 @@ public class OrderItem extends BaseEntity {
         this.netAmountMinor = price.net().amountMinor();
         this.dutyRatePercent = price.dutyRatePercent();
         this.importDutyMinor = price.importDuty().amountMinor();
+        this.netWeightG = variant.netWeightG();
         this.shippingWeightG = variant.shippingWeightG();
         this.lengthMm = variant.lengthMm();
         this.widthMm = variant.widthMm();

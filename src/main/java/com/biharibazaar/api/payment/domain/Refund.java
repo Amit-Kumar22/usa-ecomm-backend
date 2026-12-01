@@ -25,6 +25,8 @@ import java.util.Objects;
 @Table(name = "refunds")
 public class Refund extends BaseEntity {
 
+    /** Clients cannot send a key with a colon. */
+    public static final String AUTOMATIC_KEY_PREFIX = "auto:";
     public static final String REQUESTED_IN_PAYPAL = "PAYPAL";
 
     @Column(name = "order_id", nullable = false, updatable = false)
@@ -83,6 +85,11 @@ public class Refund extends BaseEntity {
         this.idempotencyKey = idempotencyKey;
         this.requestHash = requestHash;
         this.status = RefundStatus.PENDING;
+    }
+
+    /** Started by the system (a cancelled order or an approved issue), not through the refund API. */
+    public boolean isAutomatic() {
+        return idempotencyKey != null && idempotencyKey.startsWith(AUTOMATIC_KEY_PREFIX);
     }
 
     public Money amount() {

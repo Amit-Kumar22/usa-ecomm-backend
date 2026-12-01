@@ -12,7 +12,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
- * AES-256-GCM encryption for sensitive columns (supplier bank details). Output format is
+ * AES-256-GCM encryption for sensitive columns (supplier bank details) and private files. The column format is
  * {@code v1:<base64(iv || ciphertext || tag)>}; the version prefix leaves room for key rotation.
  * A fresh 96-bit IV is used for every value, and GCM authenticates the ciphertext, so tampered
  * values fail to decrypt instead of producing garbage.
@@ -77,5 +77,39 @@ public class FieldEncryptor {
         } catch (GeneralSecurityException | IllegalArgumentException ex) {
             throw new IllegalStateException("Decryption failed: wrong key or tampered value", ex);
         }
+    }
+
+    /**
+     * Encrypts a file. The same {@code context} (its storage key) is needed to decrypt it.
+     *
+     * @return {@code iv || ciphertext || tag}
+     */
+    public byte[] encryptBytes(byte[] plaintext, String context) {
+        try {
+            byte[] iv = new byte[IV_BYTES];
+            random.nextBytes(iv);
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
+            cipher.updateAAD(fileContext(context));
+            byte[] ciphertext = cipher.doFinal(plaintext);
+            return ByteBuffer.allocate(iv.length + ciphertext.length).put(iv).put(ciphertext).array();
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Encryption failed", ex);
+        }
+    }
+
+    public byte[] decryptBytes(byte[] stored, String context) {
+        try {
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, stored, 0, IV_BYTES));
+            cipher.updateAAD(fileContext(context));
+            return cipher.doFinal(stored, IV_BYTES, stored.length - IV_BYTES);
+        } catch (GeneralSecurityException | IllegalArgumentException ex) {
+            throw new IllegalStateException("Decryption failed: wrong key, wrong file or tampered content", ex);
+        }
+    }
+
+    private static byte[] fileContext(String context) {
+        return ("biharibazaar-file-v1:" + context).getBytes(StandardCharsets.UTF_8);
     }
 }

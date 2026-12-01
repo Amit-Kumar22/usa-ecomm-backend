@@ -34,6 +34,6 @@ class CartLineCheckTest {
 
     private static StorefrontVariant variant(boolean purchasable) {
         return new StorefrontVariant(1L, "v", "SKU", "500 g", 2L, "p", "slug", "Thekua", null,
-                Money.ofMinor(1299, "USD"), null, 560, null, null, null, "190590", "IN", 10, Set.of(3L), purchasable);
+                Money.ofMinor(1299, "USD"), null, 500, 560, null, null, null, "190590", "IN", 10, Set.of(3L), purchasable);
     }
 }

@@ -25,6 +25,7 @@ public enum Role {
      */
     public static final Set<Role> ASSIGNABLE_ROLES = EnumSet.of(CUSTOMER, ADMIN, WAREHOUSE_STAFF, SUPPORT);
 
+    public static final String HAS_WAREHOUSE = "hasAnyRole('WAREHOUSE_STAFF','ADMIN','SUPER_ADMIN')";
     public static final String HAS_ADMIN = "hasAnyRole('ADMIN','SUPER_ADMIN')";
     public static final String HAS_SUPER_ADMIN = "hasRole('SUPER_ADMIN')";
     public static final String HAS_ADMIN_OR_SUPPORT = "hasAnyRole('ADMIN','SUPER_ADMIN','SUPPORT')";

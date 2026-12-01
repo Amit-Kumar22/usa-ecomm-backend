@@ -87,7 +87,7 @@ public class StorefrontCatalog {
         return new StorefrontVariant(variant.getId(), variant.getPublicId(), variant.getSku(), variant.getName(),
                 product.getId(), product.getPublicId(), product.getSlug(), product.getName(),
                 mapper.variantImageUrl(variant), variant.getPrice(), variant.getCompareAtPrice(),
-                variant.getShippingWeightG(), variant.getLengthMm(), variant.getWidthMm(), variant.getHeightMm(),
+                variant.getNetWeightG(), variant.getShippingWeightG(), variant.getLengthMm(), variant.getWidthMm(), variant.getHeightMm(),
                 product.getHsCode(), product.getCountryOfOrigin(), variant.getMaxQtyPerOrder(), categoryIds,
                 variant.isLive() && isVisible(product));
     }

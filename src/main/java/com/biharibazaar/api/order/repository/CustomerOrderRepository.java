@@ -3,17 +3,20 @@ package com.biharibazaar.api.order.repository;
 import com.biharibazaar.api.order.domain.CustomerOrder;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Long> {
+public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Long>, JpaSpecificationExecutor<CustomerOrder> {
 
     Optional<CustomerOrder> findByPublicIdAndUserId(String publicId, Long userId);
 
@@ -23,7 +26,9 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     @Query("select o.id from CustomerOrder o where o.publicId = :publicId")
     Optional<Long> findIdByPublicId(@Param("publicId") String publicId);
 
-    boolean existsByUserIdAndStatusNot(Long userId, OrderStatus status);
+    Page<CustomerOrder> findByUserIdOrderByIdDesc(Long userId, Pageable pageable);
+
+    boolean existsByUserIdAndStatusNotIn(Long userId, Collection<OrderStatus> statuses);
 
     long countByUserIdAndStatus(Long userId, OrderStatus status);
 

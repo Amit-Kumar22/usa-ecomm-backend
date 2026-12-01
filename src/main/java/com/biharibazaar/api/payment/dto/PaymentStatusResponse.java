@@ -1,6 +1,7 @@
 package com.biharibazaar.api.payment.dto;
 
 import com.biharibazaar.api.catalog.dto.MoneyResponse;
+import com.biharibazaar.api.order.domain.OrderPaymentStatus;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.payment.domain.PaymentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -12,6 +13,7 @@ public record PaymentStatusResponse(
         String orderId,
         @Schema(example = "ORD-2026-000001") String orderNumber,
         @Schema(example = "PAID") OrderStatus orderStatus,
+        @Schema(description = "How much was paid or refunded", example = "PAID") OrderPaymentStatus orderPaymentStatus,
         MoneyResponse total,
         @Schema(description = "True when a payment can be started or captured now") boolean payable,
         @Schema(description = "Payment deadline") Instant payableUntil,

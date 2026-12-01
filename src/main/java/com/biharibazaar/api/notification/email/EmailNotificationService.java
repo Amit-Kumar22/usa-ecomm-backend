@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Year;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -84,6 +85,30 @@ public class EmailNotificationService implements NotificationService {
     public void sendOrderConfirmation(Recipient recipient, OrderEmail order) {
         deliver(recipient, "Your " + properties.brandName() + " order " + order.orderNumber(), "email/order-confirmation",
                 Map.of("order", order));
+    }
+
+    @Async(AsyncConfig.NOTIFICATION_EXECUTOR)
+    @Override
+    public void sendOrderShipped(Recipient recipient, String orderNumber, String carrier, String trackingNumber,
+                                 String trackingUrl) {
+        Map<String, Object> variables = new HashMap<>(Map.of("orderNumber", orderNumber, "carrier", carrier,
+                "trackingNumber", trackingNumber));
+        variables.put("trackingUrl", trackingUrl);
+        deliver(recipient, "Order " + orderNumber + " is on its way", "email/order-shipped", variables);
+    }
+
+    @Async(AsyncConfig.NOTIFICATION_EXECUTOR)
+    @Override
+    public void sendOrderDelivered(Recipient recipient, String orderNumber) {
+        deliver(recipient, "Order " + orderNumber + " was delivered", "email/order-delivered",
+                Map.of("orderNumber", orderNumber));
+    }
+
+    @Async(AsyncConfig.NOTIFICATION_EXECUTOR)
+    @Override
+    public void sendOrderCancelled(Recipient recipient, String orderNumber, boolean refundStarted) {
+        deliver(recipient, "Order " + orderNumber + " was cancelled", "email/order-cancelled",
+                Map.of("orderNumber", orderNumber, "refundStarted", refundStarted));
     }
 
     @Async(AsyncConfig.NOTIFICATION_EXECUTOR)

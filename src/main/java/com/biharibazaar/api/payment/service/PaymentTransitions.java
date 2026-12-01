@@ -6,7 +6,10 @@ import com.biharibazaar.api.common.outbox.OutboxPublisher;
 import com.biharibazaar.api.common.tx.LockRetryTemplate;
 import com.biharibazaar.api.inventory.service.InventoryReservationService;
 import com.biharibazaar.api.order.domain.CustomerOrder;
+import com.biharibazaar.api.order.domain.OrderActor;
+import com.biharibazaar.api.order.domain.OrderPaymentStatus;
 import com.biharibazaar.api.order.domain.OrderReviewReason;
+import com.biharibazaar.api.order.domain.OrderStateMachine;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.order.event.OrderPaidEvent;
 import com.biharibazaar.api.order.event.OrderRefundedEvent;
@@ -52,6 +55,7 @@ public class PaymentTransitions {
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
     private final InventoryReservationService reservations;
+    private final OrderStateMachine stateMachine;
     private final OutboxPublisher outbox;
     private final PaymentProperties properties;
     private final Clock clock;
@@ -161,7 +165,7 @@ public class PaymentTransitions {
 
     private void settle(CustomerOrder order, Payment payment, GatewayCapture capture) {
         Instant now = Instant.now(clock);
-        boolean duplicate = !order.isAwaitingPayment() && order.getStatus() != OrderStatus.EXPIRED;
+        boolean duplicate = order.getPaymentStatus().isCaptured();
         payment.captured(capture.id(), capture.amount(), !duplicate, now);
         if (duplicate) {
             order.flagForReview(OrderReviewReason.DUPLICATE_PAYMENT, now);
@@ -170,14 +174,17 @@ public class PaymentTransitions {
         }
         order.endCapture();
         supersedeOthers(order, payment);
-        boolean stockHeld = order.getStatus() != OrderStatus.EXPIRED && reservations.confirm(order.getOrderNumber());
+        boolean stockHeld = order.isAwaitingPayment() && reservations.confirm(order.getOrderNumber());
         OrderReviewReason problem = problem(order, capture, stockHeld);
         if (problem != null) {
-            order.putOnHold(problem, now);
+            order.flagForReview(problem, now);
+            hold(order, problem);
+            order.changePaymentStatus(OrderPaymentStatus.PAID);
             reviewRequired(order, payment);
             return;
         }
-        order.markPaid(now);
+        stateMachine.transition(order, OrderStatus.PAID, OrderActor.PAYMENT, "PayPal capture " + capture.id());
+        order.changePaymentStatus(OrderPaymentStatus.PAID);
         outbox.publish(order.getPublicId(), new OrderPaidEvent(order.getPublicId(), order.getOrderNumber(),
                 payment.getPublicId(), order.getTotalMinor(), order.getCurrency(), now));
         log.info("Order {} is paid (PayPal capture {})", order.getOrderNumber(), capture.id());
@@ -193,7 +200,7 @@ public class PaymentTransitions {
         if (capture.state() != GatewayCapture.State.COMPLETED) {
             return OrderReviewReason.REFUNDED_IN_PAYPAL;
         }
-        if (order.getStatus() == OrderStatus.EXPIRED) {
+        if (!order.isAwaitingPayment()) {
             return OrderReviewReason.PAID_AFTER_EXPIRY;
         }
         return stockHeld ? null : OrderReviewReason.STOCK_NOT_HELD;
@@ -207,7 +214,8 @@ public class PaymentTransitions {
         if (order.getStatus() == OrderStatus.PENDING_PAYMENT) {
             order.endCapture();
             reservations.confirm(order.getOrderNumber());
-            order.awaitPaymentReview();
+            stateMachine.transition(order, OrderStatus.PAYMENT_PENDING_REVIEW, OrderActor.PAYMENT, capture.reason());
+            order.changePaymentStatus(OrderPaymentStatus.PENDING);
             supersedeOthers(order, payment);
         }
         log.info("PayPal capture {} of order {} is pending", capture.id(), order.getOrderNumber());
@@ -220,7 +228,8 @@ public class PaymentTransitions {
         }
         payment.fail(capture.reason() == null ? capture.state().name() : capture.reason());
         if (wasPending && order.getStatus() == OrderStatus.PAYMENT_PENDING_REVIEW) {
-            order.returnToPendingPayment();
+            stateMachine.transition(order, OrderStatus.PENDING_PAYMENT, OrderActor.PAYMENT, "PayPal declined the payment");
+            order.changePaymentStatus(OrderPaymentStatus.UNPAID);
         }
         releaseClaim(order);
         log.info("PayPal capture {} of order {} was declined", capture.id(), order.getOrderNumber());
@@ -299,6 +308,7 @@ public class PaymentTransitions {
             Refund refund = refundRepository.findById(refundId).orElseThrow();
             if (refund.getStatus() == RefundStatus.PENDING && refund.getPaypalRefundId() == null) {
                 refund.update(null, RefundStatus.FAILED, reason);
+                refundFailed(order, payment, refund);
             }
             return refund;
         });
@@ -344,10 +354,9 @@ public class PaymentTransitions {
             }
             Instant now = Instant.now(clock);
             payment.reversed(now);
-            if (payment.isSettlesOrder() && order.getStatus() != OrderStatus.REFUNDED) {
-                order.putOnHold(OrderReviewReason.CHARGEBACK, now);
-            } else {
-                order.flagForReview(OrderReviewReason.CHARGEBACK, now);
+            order.flagForReview(OrderReviewReason.CHARGEBACK, now);
+            if (payment.isSettlesOrder()) {
+                hold(order, OrderReviewReason.CHARGEBACK);
             }
             reviewRequired(order, payment);
             return null;
@@ -363,12 +372,18 @@ public class PaymentTransitions {
                     + refund.getPublicId());
         }
         refund.update(result.id(), result.status(), result.reason());
+        if (result.status() == RefundStatus.FAILED || result.status() == RefundStatus.CANCELLED) {
+            refundFailed(order, payment, refund);
+        }
         if (result.status() != RefundStatus.COMPLETED) {
             return;
         }
         boolean full = payment.addRefund(refund.amount());
         if (payment.isSettlesOrder()) {
-            order.recordRefund(full);
+            order.changePaymentStatus(full ? OrderPaymentStatus.REFUNDED : OrderPaymentStatus.PARTIALLY_REFUNDED);
+            if (full && OrderStateMachine.isAllowed(order, OrderStatus.REFUNDED)) {
+                stateMachine.transition(order, OrderStatus.REFUNDED, OrderActor.PAYMENT, "Fully refunded");
+            }
             if (full) {
                 // Only stock that is still held is returned, so shipped units are not affected.
                 reservations.release(order.getOrderNumber(), "Order refunded");
@@ -395,6 +410,26 @@ public class PaymentTransitions {
         order.endCapture();
         if (order.getStatus() == OrderStatus.PENDING_PAYMENT) {
             reservations.resumeExpiry(order.getOrderNumber(), order.getPaymentExpiresAt());
+        }
+    }
+
+    /**
+     * Stops fulfilment when the parcel is still in the warehouse. A parcel on its way keeps its status.
+     */
+    private void hold(CustomerOrder order, OrderReviewReason reason) {
+        if (OrderStateMachine.isAllowed(order, OrderStatus.ON_HOLD)) {
+            stateMachine.transition(order, OrderStatus.ON_HOLD, OrderActor.PAYMENT, reason.description());
+        }
+    }
+
+    /**
+     * Nobody is waiting for the result of an automatic refund, and a cancelled order must be refunded in
+     * full. So in both cases an admin has to be told.
+     */
+    private void refundFailed(CustomerOrder order, Payment payment, Refund refund) {
+        if (refund.isAutomatic() || order.getStatus() == OrderStatus.CANCELLED) {
+            order.flagForReview(OrderReviewReason.REFUND_FAILED, Instant.now(clock));
+            reviewRequired(order, payment);
         }
     }
 

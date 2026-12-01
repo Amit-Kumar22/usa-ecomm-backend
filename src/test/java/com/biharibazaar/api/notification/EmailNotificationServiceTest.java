@@ -107,6 +107,26 @@ class EmailNotificationServiceTest {
         assertThat(messages.getAllValues().get(2).htmlBody()).contains("Different amount", "https://admin.example.com");
     }
 
+    @Test
+    void orderStatusEmailsShowTrackingAndRefunds() {
+        NotificationService.Recipient asha = new NotificationService.Recipient("asha@example.com", "Asha");
+        service.sendOrderShipped(asha, "ORD-2026-000001", "DHL Express", "1234567890", "https://track.example.com/1");
+        service.sendOrderShipped(asha, "ORD-2026-000001", "DHL Express", "1234567890", null);
+        service.sendOrderDelivered(asha, "ORD-2026-000001");
+        service.sendOrderCancelled(asha, "ORD-2026-000001", true);
+        service.sendOrderCancelled(asha, "ORD-2026-000001", false);
+
+        ArgumentCaptor<EmailMessage> messages = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailSender, org.mockito.Mockito.times(5)).send(messages.capture());
+        List<String> bodies = messages.getAllValues().stream().map(EmailMessage::htmlBody).toList();
+        assertThat(bodies).allSatisfy(body -> assertThat(body).contains("ORD-2026-000001"));
+        assertThat(bodies.get(0)).contains("DHL Express", "1234567890", "https://track.example.com/1");
+        assertThat(bodies.get(1)).contains("1234567890").doesNotContain("Track your parcel");
+        assertThat(bodies.get(2)).contains("delivered");
+        assertThat(bodies.get(3)).contains("started your refund");
+        assertThat(bodies.get(4)).doesNotContain("refund");
+    }
+
     private EmailMessage captured() {
         ArgumentCaptor<EmailMessage> captor = ArgumentCaptor.forClass(EmailMessage.class);
         verify(emailSender).send(captor.capture());

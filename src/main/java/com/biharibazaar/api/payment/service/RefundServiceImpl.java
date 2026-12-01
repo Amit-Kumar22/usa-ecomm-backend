@@ -50,6 +50,7 @@ public class RefundServiceImpl implements RefundService {
     private final CustomerOrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
+    private final RefundLimits refundLimits;
     private final PaymentViews views;
     private final Clock clock;
 
@@ -103,7 +104,7 @@ public class RefundServiceImpl implements RefundService {
             return earlier.get().getId();
         }
         Payment payment = choosePayment(order, request.paymentId());
-        Money left = left(payment);
+        Money left = refundLimits.left(payment);
         Money amount = request.amount() == null ? left : Money.ofMajor(request.amount(), left.currency());
         if (amount.isGreaterThan(left)) {
             throw new BusinessRuleException(ErrorCode.REFUND_LIMIT_EXCEEDED, "At most " + left + " can still be refunded.");
@@ -118,7 +119,7 @@ public class RefundServiceImpl implements RefundService {
         if (paymentPublicId != null) {
             captured = captured.stream().filter(payment -> payment.getPublicId().equals(paymentPublicId)).toList();
         }
-        List<Payment> refundable = captured.stream().filter(payment -> left(payment).isPositive()).toList();
+        List<Payment> refundable = captured.stream().filter(payment -> refundLimits.left(payment).isPositive()).toList();
         if (refundable.size() > 1) {
             throw ValidationException.ofField("paymentId", "This order has more than one payment; choose one", "Required");
         }
@@ -127,16 +128,6 @@ public class RefundServiceImpl implements RefundService {
                     captured.isEmpty() ? "There is no payment to refund." : "Nothing is left to refund.");
         }
         return refundable.getFirst();
-    }
-
-    private Money left(Payment payment) {
-        Money left = payment.capturedAmount();
-        for (Refund refund : refundRepository.findByPaymentOrderByIdAsc(payment)) {
-            if (refund.getStatus().countsTowardsLimit()) {
-                left = left.minus(refund.amount());
-            }
-        }
-        return left;
     }
 
     /**
@@ -156,7 +147,8 @@ public class RefundServiceImpl implements RefundService {
             result = gateway.refund(call.captureId(), call.amount(), call.reason(), call.refundPublicId(),
                     call.refundPublicId());
         } catch (PaymentGatewayException ex) {
-            if (ex.getKind() == PaymentGatewayException.Kind.UNAVAILABLE) {
+            if (ex.getKind() == PaymentGatewayException.Kind.UNAVAILABLE
+                    || ex.getKind() == PaymentGatewayException.Kind.NOT_CONFIGURED) {
                 log.warn("Refund {} is not confirmed yet: {}", call.refundPublicId(), ex.getMessage());
             } else {
                 transitions.refundRejected(refundId, ex.getIssue());

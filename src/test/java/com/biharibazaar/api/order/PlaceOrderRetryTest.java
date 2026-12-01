@@ -6,6 +6,7 @@ import com.biharibazaar.api.common.idempotency.IdempotencyRecordRepository;
 import com.biharibazaar.api.common.sequence.DocumentNumberService;
 import com.biharibazaar.api.inventory.service.InventoryReservationService;
 import com.biharibazaar.api.order.config.OrderProperties;
+import com.biharibazaar.api.order.domain.OrderStateMachine;
 import com.biharibazaar.api.order.dto.CreateOrderRequest;
 import com.biharibazaar.api.order.repository.CustomerOrderRepository;
 import com.biharibazaar.api.order.service.CheckoutCalculator;
@@ -46,7 +47,7 @@ class PlaceOrderRetryTest {
     private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final CheckoutServiceImpl service = new CheckoutServiceImpl(mock(CheckoutCalculator.class), mock(CartStore.class),
             userLookup, mock(InventoryReservationService.class), mock(CouponService.class),
-            mock(CustomerOrderRepository.class), keys, numbers, mock(OrderViews.class),
+            mock(CustomerOrderRepository.class), mock(OrderStateMachine.class), keys, numbers, mock(OrderViews.class),
             new OrderProperties(BigDecimal.ZERO, 20_000, 3, Duration.ofHours(24), Duration.ofMinutes(1), "-"),
             Clock.systemUTC(), transactionManager);
     private final CreateOrderRequest request =

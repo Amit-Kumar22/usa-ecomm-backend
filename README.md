@@ -99,6 +99,8 @@ mvn test              # unit tests only, no Docker needed
 | `PAYPAL_RETURN_URL`, `PAYPAL_CANCEL_URL` | web | all | Website pages PayPal returns to. Must be `https` in live mode |
 | `PAYPAL_ANDROID_RETURN_URL`, `PAYPAL_ANDROID_CANCEL_URL` | Android | all | Deep links of the Android app |
 | `PAYMENT_ALERT_EMAILS` | no | all | Who is told about orders that need review; empty = all active ADMIN/SUPER_ADMIN users |
+| `FULFILMENT_REQUIRE_PRIOR_NOTICE` | no | all | Food parcels need an FDA Prior Notice number before shipping. Default `true` |
+| `ISSUE_REPORT_WINDOW` | no | all | How long after delivery customers can report problems. Default `7d` |
 | `PAYMENT_RECONCILE_MIN_AGE` | no | all | Reconciliation leaves newer payments alone. Default `5m` |
 | `STORAGE_PROVIDER` | no | all | `LOCAL` (disk, local default) or `S3` (prod default: AWS S3, Cloudflare R2, DigitalOcean Spaces) |
 | `STORAGE_PUBLIC_BASE_URL` | prod | all | CDN/bucket base URL images are served from. Local default `http://localhost:8090/media` |
@@ -199,8 +201,8 @@ REST calls. Card data never reaches this API.
 | Outbox | `OrderPaidEvent`, `OrderRefundedEvent` and `OrderReviewRequiredEvent` are saved with the change and delivered at least once, so listeners must accept repeats. Emails are sent from these events. As with all emails here, a failure at the mail server is logged and not tried again. |
 | Privacy | Logs contain only PayPal ids, statuses, error names and debug ids. The payer's email is stored and shown only to admins. Stored webhook bodies can contain personal data, so protect database backups. |
 
-Order states: `PENDING_PAYMENT` → `PAID`, `PAYMENT_PENDING_REVIEW`, `ON_HOLD` or `EXPIRED`. After payment:
-`PARTIALLY_REFUNDED`, `REFUNDED` or `ON_HOLD`. Unpaid orders are cancelled automatically as `EXPIRED`.
+An order has two states: `status` says where it is, and `paymentStatus` (`UNPAID`, `PENDING`, `PAID`,
+`PARTIALLY_REFUNDED`, `REFUNDED`) says how much money we hold. A partial refund changes only `paymentStatus`.
 
 ### Website (PayPal JS SDK)
 
@@ -259,7 +261,7 @@ it, use verified `https` App Links. No code change is needed.
 | Cancel | Cancel on the PayPal page, then call cancel | Payment `CANCELLED`; order still payable, then `EXPIRED` |
 | Decline | Use PayPal's sandbox card or negative testing for `INSTRUMENT_DECLINED` | `422 PAYMENT_DECLINED`; a new payment works |
 | Card | Pay with the *Debit or Credit Card* button | `PAID`. Check this before launch; availability depends on the account and country |
-| Refund | `POST /admin/orders/{id}/refunds`, partial and then full | Seen in both sandbox accounts; `PARTIALLY_REFUNDED`, then `REFUNDED` |
+| Refund | `POST /admin/orders/{id}/refunds`, partial and then full | Seen in both sandbox accounts; Payment status `PARTIALLY_REFUNDED`, then `REFUNDED` |
 | Dashboard refund | Refund in the sandbox Business account | Listed in `GET /admin/payments` with `requestedBy: PAYPAL` |
 
 **Webhook simulator:** PayPal documents that its simulator's mock events cannot be verified through the
@@ -272,6 +274,28 @@ dashboard's webhook event list to test repeats.
 Use the credentials and webhook of the **live** REST app, set `https` return URLs, and then set
 `PAYPAL_MODE=live` and `PAYMENT_ALLOW_LIVE=true`. First finish or expire all sandbox payments, remove test
 products and orders, put the API behind HTTPS, and take one small real payment and refund it.
+
+## Order lifecycle & fulfilment
+
+`PENDING_PAYMENT` → `PAID` → `PROCESSING` → `PACKED` → `SHIPPED` → `IN_TRANSIT` → `CUSTOMS_CLEARANCE` →
+`OUT_FOR_DELIVERY` → `DELIVERED`. Side states: `PAYMENT_PENDING_REVIEW`, `EXPIRED`, `CANCELLED`, `ON_HOLD`,
+`DELIVERY_FAILED`, `RETURNED_TO_ORIGIN`, `REFUNDED`.
+
+Only `OrderStateMachine` changes a status. It holds the table of allowed changes and records each one in
+`order_status_history` with who made it. Tracking may skip steps, because couriers do not report all of them.
+
+| Topic | Rule |
+|---|---|
+| Cancel | Customers can cancel until the order is packed, admins until it is shipped. One transaction cancels the order, returns the stock and coupon, and saves the refund. PayPal is called after it; reconciliation retries unanswered refunds, and refused ones are flagged with an email to admins. |
+| Before the first shipment | Save the exporter details with `PUT /admin/company-settings`. They are printed on documents and are never in code. Have a customs broker check the commercial invoice. |
+| Warehouse | Steps 1-8 under "Warehouse: orders" in Swagger: pick (batches first-expiry-first-out), scan, pack, Prior Notice, book, documents, ship, tracking. Batches that can no longer be used are replaced when picking starts. Stock is deducted at handover. |
+| FDA Prior Notice | Parcels with food (HS chapters 01-24) cannot be shipped without its confirmation number. Staff file it with FDA themselves. |
+| Documents | PDFs of the customer invoice (made once), commercial invoice and packing list. A parcel cannot be shipped if it changed after its documents were made. Customs values add up exactly to what was paid for the goods. |
+| Private files | PDFs and issue photos are encrypted (`PrivateFileStore`, AES-256-GCM), because media storage is public. Only endpoints that check permissions return them. **They cannot be read without `DATA_ENCRYPTION_KEY`, so back it up.** |
+| Couriers | `ShippingProvider` is the interface. Only `MANUAL` exists: staff enter the air waybill number and tracking link, and record tracking updates. **Not built yet:** a courier API with rates, pickup booking, labels, tracking webhooks and polling. |
+| Issue reports | For N days after delivery. Admins approve a refund or a replacement, or reject the report. A replacement is a `RESHIP` parcel that goes through the same warehouse steps and never changes the order's status. |
+| Corrections | A SUPER_ADMIN can force a status with a reason. It moves no stock or money, cannot cross the handover, and also corrects the parcel. |
+| Emails | Shipped, delivered, cancelled and refunded emails are sent from the outbox, so they survive restarts. Delivery is at least once. |
 
 ## Folder structure
 
@@ -297,9 +321,12 @@ src/main/java/com/biharibazaar/api
 ├── security/          SecurityConfig, CORS, roles, auditor, 401/403 problem writer
 ├── cart/              user and guest carts, merge, wishlist
 ├── pricing/           price breakdown, coupons, import duties, sales tax
-├── shipping/          parcel weights, zones, rate table, ShippingRateProvider
-├── order/             checkout preview, order creation, expiry of unpaid orders
+├── shipping/          parcel weights, zones, rates, fulfilment, parcels, tracking, ShippingProvider
+├── order/             checkout preview, orders, state machine, history, cancellation, admin tools
 ├── payment/           PaymentGateway, PayPal, captures, refunds, webhooks, reconciliation
+├── company/           exporter details for invoices
+├── document/          invoice, commercial invoice and packing list PDFs
+├── issue/             reports of damaged, wrong or missing items
 ├── review/ audit/
 src/main/resources
 ├── application.yml, application-{local,test,prod}.yml

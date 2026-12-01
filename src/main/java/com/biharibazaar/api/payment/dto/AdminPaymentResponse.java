@@ -2,6 +2,7 @@ package com.biharibazaar.api.payment.dto;
 
 import com.biharibazaar.api.catalog.dto.MoneyResponse;
 import com.biharibazaar.api.order.domain.OrderReviewReason;
+import com.biharibazaar.api.order.domain.OrderPaymentStatus;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.payment.domain.PaymentPlatform;
 import com.biharibazaar.api.payment.domain.PaymentStatus;
@@ -16,6 +17,7 @@ public record AdminPaymentResponse(
         String orderId,
         String orderNumber,
         OrderStatus orderStatus,
+        OrderPaymentStatus orderPaymentStatus,
         @Schema(description = "Set when an admin must look at the order") OrderReviewReason orderReviewReason,
         PaymentStatus status,
         PaymentPlatform platform,

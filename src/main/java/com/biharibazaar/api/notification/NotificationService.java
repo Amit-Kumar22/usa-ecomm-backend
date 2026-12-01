@@ -23,6 +23,18 @@ public interface NotificationService {
 
     void sendOrderConfirmation(Recipient recipient, OrderEmail order);
 
+    /**
+     * @param trackingUrl null when the courier has no tracking page for the parcel
+     */
+    void sendOrderShipped(Recipient recipient, String orderNumber, String carrier, String trackingNumber, String trackingUrl);
+
+    void sendOrderDelivered(Recipient recipient, String orderNumber);
+
+    /**
+     * @param refundStarted true when the customer had paid
+     */
+    void sendOrderCancelled(Recipient recipient, String orderNumber, boolean refundStarted);
+
     void sendRefundIssued(Recipient recipient, String orderNumber, String amount);
 
     /**

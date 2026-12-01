@@ -95,7 +95,21 @@ public enum ErrorCode {
     WEBHOOK_REJECTED(HttpStatus.BAD_REQUEST, "Webhook rejected"),
     ORDER_NOT_REFUNDABLE(HttpStatus.CONFLICT, "Order cannot be refunded"),
     REFUND_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Refund limit exceeded"),
-    REFUND_REJECTED(HttpStatus.UNPROCESSABLE_ENTITY, "Refund rejected");
+    REFUND_REJECTED(HttpStatus.UNPROCESSABLE_ENTITY, "Refund rejected"),
+
+    // Order management & fulfilment
+    INVALID_ORDER_TRANSITION(HttpStatus.CONFLICT, "Order status change not allowed"),
+    ORDER_NOT_CANCELLABLE(HttpStatus.CONFLICT, "Order cannot be cancelled"),
+    NO_OPEN_SHIPMENT(HttpStatus.CONFLICT, "No open shipment"),
+    SHIPMENT_STATE_CONFLICT(HttpStatus.CONFLICT, "Shipment is not ready for this step"),
+    STOCK_NOT_ALLOCATED(HttpStatus.CONFLICT, "Stock not allocated"),
+    PICK_MISMATCH(HttpStatus.UNPROCESSABLE_ENTITY, "Scanned item does not match"),
+    PICK_INCOMPLETE(HttpStatus.UNPROCESSABLE_ENTITY, "Picking not finished"),
+    PRIOR_NOTICE_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, "FDA Prior Notice required"),
+    DOCUMENTS_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Shipping documents required"),
+    COMPANY_SETTINGS_INCOMPLETE(HttpStatus.UNPROCESSABLE_ENTITY, "Company settings incomplete"),
+    ISSUE_NOT_ALLOWED(HttpStatus.CONFLICT, "Issue cannot be reported"),
+    ISSUE_ALREADY_DECIDED(HttpStatus.CONFLICT, "Issue already decided");
 
     private final HttpStatus status;
     private final String title;
