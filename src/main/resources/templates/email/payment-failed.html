@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>Your payment for order <strong th:text="${orderNumber}">ORD-2026-000001</strong> did not go through. No money
+        was taken.</p>
+    <th:block th:if="${deadline}">
+        <p>Your items are held for you until <strong th:text="${deadline}">Dec 5, 3:15 PM EST</strong>. Try again,
+            or pay with another card or PayPal account.</p>
+        <p style="margin:28px 0;"><a th:href="${orderUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">Try again</a></p>
+    </th:block>
+    <th:block th:unless="${deadline}">
+        <p>The order was not placed, and its items are back in your cart.</p>
+        <p style="margin:28px 0;"><a th:href="${cartUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">Go to your cart</a></p>
+    </th:block>
+</th:block>
+</body>
+</html>

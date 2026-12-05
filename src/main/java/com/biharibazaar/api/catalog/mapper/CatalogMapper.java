@@ -21,6 +21,7 @@ import com.biharibazaar.api.catalog.dto.MoneyResponse;
 import com.biharibazaar.api.catalog.dto.NutritionFactsDto;
 import com.biharibazaar.api.catalog.dto.ProductDetailResponse;
 import com.biharibazaar.api.catalog.dto.ProductSummaryResponse;
+import com.biharibazaar.api.catalog.dto.RatingResponse;
 import com.biharibazaar.api.catalog.dto.VariantResponse;
 import com.biharibazaar.api.inventory.service.StockStatus;
 import com.biharibazaar.api.media.domain.MediaAsset;
@@ -63,7 +64,7 @@ public class CatalogMapper {
 
     // ---------------------------------------------------------------- public
 
-    public ProductSummaryResponse summary(Product product, Map<Long, StockStatus> stock) {
+    public ProductSummaryResponse summary(Product product, Map<Long, StockStatus> stock, Map<Long, RatingResponse> ratings) {
         List<ProductVariant> variants = product.liveVariants();
         ProductVariant cheapest = cheapest(product).orElse(null);
         StockStatus status = best(variants.stream()
@@ -74,7 +75,8 @@ public class CatalogMapper {
                 cheapest == null ? null : MoneyResponse.of(cheapest.getCompareAtPrice()),
                 cheapest == null ? null : cheapest.getPublicId(),
                 cheapest == null ? null : cheapest.getName(),
-                variants.size(), status, new TreeSet<>(product.getTags()));
+                variants.size(), status, new TreeSet<>(product.getTags()),
+                ratings.getOrDefault(product.getId(), RatingResponse.NONE));
     }
 
     /**
@@ -98,7 +100,7 @@ public class CatalogMapper {
                 new TreeSet<>(product.getTags()), Set.copyOf(product.getAllergens()), product.getIngredients(),
                 nutrition(product.getNutrition()), product.getShelfLifeDays(), product.getStorageInstructions(),
                 product.getCountryOfOrigin(), product.isFragile(), product.getSeoTitle(), product.getSeoDescription(),
-                images, variants, null);
+                images, variants, null, RatingResponse.NONE);
     }
 
     public BannerResponse banner(Banner banner) {
@@ -185,7 +187,7 @@ public class CatalogMapper {
                 d.dietaryFiberMg(), d.totalSugarsMg(), d.addedSugarsMg(), d.proteinMg());
     }
 
-    private String primaryImageUrl(Product product) {
+    public String primaryImageUrl(Product product) {
         List<ProductImage> images = product.liveImages();
         return images.stream().filter(image -> image.getVariant() == null).findFirst()
                 .or(() -> images.stream().findFirst())

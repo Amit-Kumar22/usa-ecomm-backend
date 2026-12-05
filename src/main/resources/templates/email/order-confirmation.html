@@ -14,7 +14,7 @@
             <td th:text="${amount.label}">Shipping</td>
             <td style="text-align:right;" th:text="${amount.value}">35.50 USD</td>
         </tr>
-        <tr style="border-top:2px solid #8a3b12;font-weight:bold;">
+        <tr th:style="|border-top:2px solid ${brand.primaryColor};font-weight:bold;|">
             <td>Total paid</td>
             <td style="text-align:right;" th:text="${order.total}">73.15 USD</td>
         </tr>
@@ -23,6 +23,7 @@
     <p><strong>Delivering to</strong><br/>
         <th:block th:each="line : ${order.addressLines}"><span th:text="${line}">12 Main Street</span><br/></th:block></p>
     <p>Estimated delivery: <span th:text="${order.deliveryEstimate}">7-12 business days</span></p>
+    <p style="margin:28px 0;"><a th:href="${orderUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">View your order</a></p>
 </th:block>
 </body>
 </html>

@@ -38,6 +38,9 @@ public class Cart extends BaseEntity {
     @Column(name = "last_activity_at", nullable = false)
     private Instant lastActivityAt;
 
+    @Column(name = "reminded_activity_at")
+    private Instant remindedActivityAt;
+
     @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<CartItem> items = new ArrayList<>();
@@ -82,5 +85,16 @@ public class Cart extends BaseEntity {
 
     public void touch(Instant now) {
         this.lastActivityAt = now;
+    }
+
+    /**
+     * A cart reminder was handled for the current contents; changing the cart allows another one.
+     */
+    public void reminded() {
+        this.remindedActivityAt = lastActivityAt;
+    }
+
+    public boolean isReminded() {
+        return lastActivityAt.equals(remindedActivityAt);
     }
 }

@@ -215,7 +215,7 @@ class PaymentFlowIT extends AbstractIntegrationTest {
         });
         outbox.dispatchDue();
         verify(notificationService, times(4)).sendOrderReviewAlert(
-                argThat(recipient -> recipient.email().equals(BOOTSTRAP_ADMIN_EMAIL)), anyString(), anyString());
+                argThat(recipient -> recipient.email().equals(BOOTSTRAP_ADMIN_EMAIL)), any(), anyString(), anyString());
         verify(notificationService, never()).sendOrderConfirmation(any(), any());
     }
 
@@ -551,8 +551,10 @@ class PaymentFlowIT extends AbstractIntegrationTest {
         assertThat(refund(order, UUID.randomUUID().toString(), "0.01", null).errorCode()).isEqualTo("REFUND_LIMIT_EXCEEDED");
 
         outbox.dispatchDue();
-        verify(notificationService).sendRefundIssued(any(), eq(order.number), eq("10.00 USD"));
-        verify(notificationService).sendRefundIssued(any(), eq(order.number), eq("63.15 USD"));
+        verify(notificationService).sendRefundIssued(any(), argThat(ref -> ref.orderNumber().equals(order.number)),
+                anyString(), eq("10.00 USD"));
+        verify(notificationService).sendRefundIssued(any(), argThat(ref -> ref.orderNumber().equals(order.number)),
+                anyString(), eq("63.15 USD"));
     }
 
     @Test

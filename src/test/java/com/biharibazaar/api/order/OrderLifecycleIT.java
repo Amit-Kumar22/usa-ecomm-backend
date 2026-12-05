@@ -49,6 +49,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
@@ -181,9 +182,11 @@ class OrderLifecycleIT extends AbstractIntegrationTest {
             assertThat(status(order)).isEqualTo(next);
         }
         outbox.dispatchDue();
-        verify(notificationService).sendOrderShipped(any(), eq(order.number), eq("DHL Express"), eq(awb),
-                eq("https://track.example.com/" + awb));
-        verify(notificationService).sendOrderDelivered(any(), eq(order.number));
+        verify(notificationService).sendOrderShipped(any(), argThat(ref -> ref.orderNumber().equals(order.number)),
+                argThat(parcel -> parcel.carrier().equals("DHL Express") && parcel.trackingNumber().equals(awb)
+                        && parcel.trackingUrl().equals("https://track.example.com/" + awb)));
+        verify(notificationService).sendOrderDelivered(any(), argThat(ref -> ref.orderNumber().equals(order.number)),
+                anyString(), argThat(products -> products.size() == 1));
 
         JsonNode mine = ok(api.get("/api/v1/orders/" + order.id, order.token)).json();
         assertThat(mine.path("timeline")).extracting(e -> e.path("status").asText()).containsExactly("PENDING_PAYMENT",
@@ -289,8 +292,9 @@ class OrderLifecycleIT extends AbstractIntegrationTest {
         assertThat(stock(order, "qty_reserved")).isZero();
         assertThat(work(order, "scan", Map.of("code", order.sku), admin).errorCode()).isEqualTo("SHIPMENT_STATE_CONFLICT");
         outbox.dispatchDue();
-        verify(notificationService).sendOrderCancelled(any(), eq(order.number), eq(true));
-        verify(notificationService).sendRefundIssued(any(), eq(order.number), eq("73.15 USD"));
+        verify(notificationService).sendOrderCancelled(any(), argThat(ref -> ref.orderNumber().equals(order.number)), eq(true));
+        verify(notificationService).sendRefundIssued(any(), argThat(ref -> ref.orderNumber().equals(order.number)),
+                anyString(), eq("73.15 USD"));
     }
 
     @Test
@@ -335,7 +339,8 @@ class OrderLifecycleIT extends AbstractIntegrationTest {
         ok(cancel(refused));
         assertThat(adminView(refused).path("reviewReason").asText()).isEqualTo("REFUND_FAILED");
         outbox.dispatchDue();
-        verify(notificationService, atLeastOnce()).sendOrderReviewAlert(any(), eq(refused.number), anyString());
+        verify(notificationService, atLeastOnce()).sendOrderReviewAlert(any(),
+                argThat(ref -> ref.orderNumber().equals(refused.number)), anyString(), anyString());
         paypalRefunds(RefundStatus.COMPLETED);
         ok(refund(refused));
         assertThat(paymentStatus(refused)).isEqualTo("REFUNDED");

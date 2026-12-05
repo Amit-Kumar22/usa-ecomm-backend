@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>You left these in your cart:</p>
+    <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:14px;">
+        <tr th:each="line : ${lines}" style="border-top:1px solid #eee;">
+            <td th:text="${line.name + ' x ' + line.quantity}">Gaya Thekua (500 g) x 2</td>
+            <td style="text-align:right;" th:text="${line.price}">12.99 USD</td>
+        </tr>
+    </table>
+    <p>Prices and stock can change until you place the order.</p>
+    <p style="margin:28px 0;"><a th:href="${cartUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">Return to your cart</a></p>
+</th:block>
+</body>
+</html>

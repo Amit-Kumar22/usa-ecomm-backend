@@ -101,6 +101,17 @@ mvn test              # unit tests only, no Docker needed
 | `PAYMENT_ALERT_EMAILS` | no | all | Who is told about orders that need review; empty = all active ADMIN/SUPER_ADMIN users |
 | `FULFILMENT_REQUIRE_PRIOR_NOTICE` | no | all | Food parcels need an FDA Prior Notice number before shipping. Default `true` |
 | `ISSUE_REPORT_WINDOW` | no | all | How long after delivery customers can report problems. Default `7d` |
+| `MAIL_PROVIDER` | no | all | `SMTP` (default, uses `MAIL_HOST`…) or `SES` (Amazon SES API) |
+| `SES_REGION` | SES | all | SES region. Default `us-east-1` |
+| `SES_ACCESS_KEY` / `SES_SECRET_KEY` | no | all | IAM key with `ses:SendEmail`. Blank: the default AWS credentials (instance role) |
+| `API_PUBLIC_URL` | no | all | Public URL of this API. When set, marketing emails get one-click unsubscribe in Gmail/Yahoo. Default blank |
+| `BRAND_LOGO_URL` | no | all | https URL of the logo in emails. Blank shows the brand name |
+| `BRAND_PRIMARY_COLOR`, `BRAND_BACKGROUND_COLOR` | no | all | Email colours, `#rrggbb`. Default `#8a3b12` and `#f6f1e9` |
+| `FCM_CREDENTIALS_FILE` | push | all | Path of the Firebase service account JSON on the server (chmod 600). Blank: no push notifications |
+| `FCM_PROJECT_ID` | no | all | Firebase project. Blank: the one in the service account file |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | SMS | all | All three set enables order texts. `TWILIO_FROM` is an E.164 number or a Messaging Service SID (`MG…`) |
+| `CART_REMINDER_ENABLED` | no | all | Abandoned cart emails (only with marketing consent). Default `true` |
+| `CART_REMINDER_AFTER` | no | all | How long a cart must be untouched first. Default `6h` |
 | `PAYMENT_RECONCILE_MIN_AGE` | no | all | Reconciliation leaves newer payments alone. Default `5m` |
 | `STORAGE_PROVIDER` | no | all | `LOCAL` (disk, local default) or `S3` (prod default: AWS S3, Cloudflare R2, DigitalOcean Spaces) |
 | `STORAGE_PUBLIC_BASE_URL` | prod | all | CDN/bucket base URL images are served from. Local default `http://localhost:8090/media` |
@@ -295,7 +306,19 @@ Only `OrderStateMachine` changes a status. It holds the table of allowed changes
 | Couriers | `ShippingProvider` is the interface. Only `MANUAL` exists: staff enter the air waybill number and tracking link, and record tracking updates. **Not built yet:** a courier API with rates, pickup booking, labels, tracking webhooks and polling. |
 | Issue reports | For N days after delivery. Admins approve a refund or a replacement, or reject the report. A replacement is a `RESHIP` parcel that goes through the same warehouse steps and never changes the order's status. |
 | Corrections | A SUPER_ADMIN can force a status with a reason. It moves no stock or money, cannot cross the handover, and also corrects the parcel. |
-| Emails | Shipped, delivered, cancelled and refunded emails are sent from the outbox, so they survive restarts. Delivery is at least once. |
+| Messages | Order events go through the outbox to the notification module, which queues one row per channel with a unique key, so each email or push is sent once even when an event is delivered twice. |
+
+## Notifications, reviews & engagement
+
+| Topic | Rule |
+|---|---|
+| Channels | Email (SMTP or Amazon SES), push (Firebase Cloud Messaging HTTP v1, no SDK), SMS (Twilio, optional) and the in-app list behind the bell icon. Push and SMS stay off until their credentials are set. |
+| Queue | `notifications` holds every message: channel, template, status (`PENDING`, `SENDING`, `SENT`, `FAILED`, `SKIPPED`), attempts, last error. It is sent right after the change commits; a job every 30 s retries with exponential backoff (30 s doubling to 1 h, 6 attempts). Content is encrypted and deleted once sent; rows are deleted after 180 days. Admins see failures in `GET /admin/notifications` and resend with `POST …/retry`. |
+| Templates | `templates/email/*.html` (Thymeleaf): OTP, welcome, order confirmed, payment failed, shipped (tracking link), out for delivery, delivered (review links), cancelled, refund issued, issue report update, back in stock, cart reminder. Logo and colours come from `BRAND_*`. |
+| Consent | Order and account emails are always sent. Marketing email (cart reminders) needs `marketingOptIn`, carries an unsubscribe link, a `List-Unsubscribe` header and the postal address from company settings (CAN-SPAM); without company settings it is not sent. The storefront page `/unsubscribe?token=` calls `POST /public/notifications/unsubscribe`. Push and SMS choices are in `/me/notification-preferences`. |
+| Reviews | Only customers with a `DELIVERED` order containing the product, one review per product, 1-5 stars, title, text, up to 5 photos (encrypted like issue photos). Every new or edited review is `PENDING` until an admin approves it; only approved reviews are public and counted in `rating` on product cards and pages. |
+| Back in stock | Customers subscribe to an out-of-stock variant. When a QC-passed batch or a positive adjustment makes it available, everyone waiting is told once (email, push, in-app). |
+| Cart reminder | Every 30 min, carts of signed-in customers with marketing consent, untouched for 6-72 h, get one email per change of the cart. |
 
 ## Folder structure
 
@@ -308,7 +331,9 @@ src/main/java/com/biharibazaar/api
 ├── media/             uploads, local/S3 storage, CDN URLs
 ├── inventory/         warehouses, batches, FEFO reservations, ledger, adjustments, jobs
 ├── procurement/       suppliers, purchase orders, goods receipts
-├── notification/      NotificationService, SMTP sender, email templates
+├── notification/      queue, dispatcher, email (SMTP/SES), push (FCM), SMS (Twilio), in-app, preferences
+├── review/            product reviews, photos, moderation, ratings
+├── stockalert/        back-in-stock subscriptions
 ├── common/            shared building blocks
 │   ├── domain/        BaseEntity (id, publicId, audit columns, @Version)
 │   ├── money/         Money value object (minor units + ISO-4217 currency)
@@ -327,7 +352,7 @@ src/main/java/com/biharibazaar/api
 ├── company/           exporter details for invoices
 ├── document/          invoice, commercial invoice and packing list PDFs
 ├── issue/             reports of damaged, wrong or missing items
-├── review/ audit/
+├── audit/
 src/main/resources
 ├── application.yml, application-{local,test,prod}.yml
 ├── logback-spring.xml

@@ -6,6 +6,7 @@ import com.biharibazaar.api.common.error.ConflictException;
 import com.biharibazaar.api.common.error.ErrorCode;
 import com.biharibazaar.api.common.error.NotFoundException;
 import com.biharibazaar.api.common.money.Money;
+import com.biharibazaar.api.common.outbox.OutboxPublisher;
 import com.biharibazaar.api.inventory.config.InventoryProperties;
 import com.biharibazaar.api.inventory.domain.BatchStatus;
 import com.biharibazaar.api.inventory.domain.MovementType;
@@ -14,6 +15,7 @@ import com.biharibazaar.api.inventory.domain.ReferenceType;
 import com.biharibazaar.api.inventory.domain.StockAdjustment;
 import com.biharibazaar.api.inventory.domain.StockBatch;
 import com.biharibazaar.api.inventory.domain.Warehouse;
+import com.biharibazaar.api.inventory.event.VariantRestockedEvent;
 import com.biharibazaar.api.inventory.repository.StockAdjustmentRepository;
 import com.biharibazaar.api.inventory.repository.StockBatchRepository;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,7 @@ public class StockBatchService {
     private final StockLedger ledger;
     private final SellabilityPolicy sellabilityPolicy;
     private final InventoryProperties properties;
+    private final OutboxPublisher outbox;
     private final Clock clock;
 
     /**
@@ -62,6 +65,9 @@ public class StockBatchService {
     public StockBatch recordQc(String batchPublicId, QcStatus result, String notes, String actor) {
         StockBatch batch = lock(batchPublicId);
         batch.recordQc(result, notes, actor, Instant.now(clock));
+        if (result == QcStatus.PASSED && batch.getQtyAvailable() > 0) {
+            restocked(batch);
+        }
         if (result == QcStatus.FAILED && batch.getQtyAvailable() > 0) {
             int quantity = batch.getQtyAvailable();
             ledger.post(batch, MovementType.DAMAGE, quantity, -quantity, 0, quantity, ReferenceType.QUALITY_CHECK,
@@ -148,6 +154,13 @@ public class StockBatchService {
         int delta = adjustment.getQuantityDelta();
         ledger.post(batch, MovementType.ADJUSTMENT, Math.abs(delta), delta, 0, 0, ReferenceType.ADJUSTMENT,
                 adjustment.getPublicId(), adjustment.getReason());
+        if (delta > 0 && batch.getQcStatus() == QcStatus.PASSED) {
+            restocked(batch);
+        }
+    }
+
+    private void restocked(StockBatch batch) {
+        outbox.publish(String.valueOf(batch.getVariantId()), new VariantRestockedEvent(batch.getVariantId()));
     }
 
     private static void checkApplicable(StockBatch batch, int delta) {

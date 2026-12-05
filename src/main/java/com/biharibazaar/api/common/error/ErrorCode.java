@@ -109,7 +109,15 @@ public enum ErrorCode {
     DOCUMENTS_REQUIRED(HttpStatus.UNPROCESSABLE_ENTITY, "Shipping documents required"),
     COMPANY_SETTINGS_INCOMPLETE(HttpStatus.UNPROCESSABLE_ENTITY, "Company settings incomplete"),
     ISSUE_NOT_ALLOWED(HttpStatus.CONFLICT, "Issue cannot be reported"),
-    ISSUE_ALREADY_DECIDED(HttpStatus.CONFLICT, "Issue already decided");
+    ISSUE_ALREADY_DECIDED(HttpStatus.CONFLICT, "Issue already decided"),
+
+    // Phase 8: notifications, reviews and engagement
+    INVALID_UNSUBSCRIBE_TOKEN(HttpStatus.BAD_REQUEST, "Invalid unsubscribe link"),
+    NOTIFICATION_NOT_RETRYABLE(HttpStatus.CONFLICT, "Notification cannot be retried"),
+    VARIANT_IN_STOCK(HttpStatus.CONFLICT, "Variant is in stock"),
+    STOCK_ALERT_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Too many stock alerts"),
+    REVIEW_NOT_ALLOWED(HttpStatus.FORBIDDEN, "Review not allowed"),
+    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "Review already exists");
 
     private final HttpStatus status;
     private final String title;

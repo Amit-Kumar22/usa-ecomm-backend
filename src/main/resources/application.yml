@@ -175,11 +175,56 @@ app:
     mail:
       from-address: ${MAIL_FROM}
       from-name: ${MAIL_FROM_NAME:Bihari Bazaar}
+      # SMTP uses the spring.mail settings above; SES sends through the Amazon SES API.
+      provider: ${MAIL_PROVIDER:SMTP}
+      ses:
+        region: ${SES_REGION:us-east-1}
+        # Blank: the default AWS credentials (instance role, AWS_* environment variables).
+        access-key: ${SES_ACCESS_KEY:}
+        secret-key: ${SES_SECRET_KEY:}
     support-email: ${SUPPORT_EMAIL}
     storefront-url: ${STOREFRONT_URL}
     admin-console-url: ${ADMIN_CONSOLE_URL}
     reset-password-path: /reset-password
     staff-invite-path: /accept-invite
+    # Public URL of this API, e.g. https://api.example.com. Enables one-click unsubscribe in mail apps.
+    api-public-url: ${API_PUBLIC_URL:}
+    brand:
+      logo-url: ${BRAND_LOGO_URL:}
+      primary-color: ${BRAND_PRIMARY_COLOR:#8a3b12}
+      background-color: ${BRAND_BACKGROUND_COLOR:#f6f1e9}
+    links:
+      order-path: /account/orders/
+      product-path: /products/
+      cart-path: /cart
+      unsubscribe-path: /unsubscribe
+      preferences-path: /account/notifications
+    delivery:
+      dispatch-every: PT30S
+      max-attempts: 6
+      retry-base: 30s
+      retry-max: 1h
+      sending-lease: 5m
+      batch-size: 50
+    push:
+      fcm:
+        # Path of the Firebase service account JSON on the server. Blank: no push notifications.
+        credentials-file: ${FCM_CREDENTIALS_FILE:}
+        project-id: ${FCM_PROJECT_ID:}
+        api-url: https://fcm.googleapis.com
+        connect-timeout: 5s
+        read-timeout: 10s
+    sms:
+      twilio:
+        # All three blank: no SMS.
+        account-sid: ${TWILIO_ACCOUNT_SID:}
+        auth-token: ${TWILIO_AUTH_TOKEN:}
+        from: ${TWILIO_FROM:}
+        api-url: https://api.twilio.com
+        connect-timeout: 5s
+        read-timeout: 10s
+    retention: 180d
+    purge-cron: "0 15 4 * * *"
   media:
     storage: ${STORAGE_PROVIDER:S3}
     public-base-url: ${STORAGE_PUBLIC_BASE_URL}
@@ -226,6 +271,11 @@ app:
     guest-cart-ttl: 30d
     purge-cron: "0 30 3 * * *"
     max-wishlist-items: 200
+    reminder:
+      enabled: ${CART_REMINDER_ENABLED:true}
+      after: ${CART_REMINDER_AFTER:6h}
+      max-age: 72h
+      cron: "0 */30 * * * *"
   pricing:
     packaging-fee: ${PACKAGING_FEE_USD:0.00}
     # Blank: shipping is never free.
@@ -345,6 +395,21 @@ app:
         patterns: [/api/v1/payments/webhook/*]
         capacity: 300
         period: 1m
+      - name: reviews
+        methods: [POST, PUT]
+        patterns: [/api/v1/me/reviews, /api/v1/me/reviews/*, /api/v1/me/review-photos]
+        capacity: 30
+        period: 10m
+      - name: engagement
+        methods: [POST]
+        patterns: [/api/v1/me/stock-alerts, /api/v1/me/devices, /api/v1/me/devices/unregister]
+        capacity: 30
+        period: 1m
+      - name: unsubscribe
+        methods: [POST]
+        patterns: [/api/v1/public/notifications/unsubscribe, /api/v1/public/notifications/unsubscribe/one-click]
+        capacity: 20
+        period: 10m
       - name: public
         methods: []
         patterns: [/api/v1/public/**]

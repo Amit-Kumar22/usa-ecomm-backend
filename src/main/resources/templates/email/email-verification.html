@@ -5,7 +5,7 @@
 <th:block th:fragment="content">
     <p>Hi <span th:text="${name}">there</span>,</p>
     <p>Use this code to verify your email address:</p>
-    <p style="font-size:32px;font-weight:bold;letter-spacing:8px;margin:24px 0;color:#8a3b12;"
+    <p th:style="|font-size:32px;font-weight:bold;letter-spacing:8px;margin:24px 0;color:${brand.primaryColor};|"
        th:text="${code}">000000</p>
     <p>The code expires in <span th:text="${validityMinutes}">10</span> minutes. If you did not create an
         account, you can ignore this email.</p>

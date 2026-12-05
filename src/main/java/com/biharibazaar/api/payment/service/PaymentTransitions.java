@@ -13,6 +13,7 @@ import com.biharibazaar.api.order.domain.OrderStateMachine;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.order.event.OrderPaidEvent;
 import com.biharibazaar.api.order.event.OrderRefundedEvent;
+import com.biharibazaar.api.order.event.PaymentFailedEvent;
 import com.biharibazaar.api.order.event.OrderReviewRequiredEvent;
 import com.biharibazaar.api.order.repository.CustomerOrderRepository;
 import com.biharibazaar.api.payment.config.PaymentProperties;
@@ -129,6 +130,7 @@ public class PaymentTransitions {
                 releaseClaim(order);
                 if (failure != null && payment.isOpen()) {
                     payment.fail(failure);
+                    paymentFailed(order, payment, failure);
                 }
             }
             return null;
@@ -226,13 +228,20 @@ public class PaymentTransitions {
         if (!wasPending && !payment.isOpen()) {
             return;
         }
-        payment.fail(capture.reason() == null ? capture.state().name() : capture.reason());
+        String reason = capture.reason() == null ? capture.state().name() : capture.reason();
+        payment.fail(reason);
+        paymentFailed(order, payment, reason);
         if (wasPending && order.getStatus() == OrderStatus.PAYMENT_PENDING_REVIEW) {
             stateMachine.transition(order, OrderStatus.PENDING_PAYMENT, OrderActor.PAYMENT, "PayPal declined the payment");
             order.changePaymentStatus(OrderPaymentStatus.UNPAID);
         }
         releaseClaim(order);
         log.info("PayPal capture {} of order {} was declined", capture.id(), order.getOrderNumber());
+    }
+
+    private void paymentFailed(CustomerOrder order, Payment payment, String reason) {
+        outbox.publish(order.getPublicId(), new PaymentFailedEvent(order.getPublicId(), order.getOrderNumber(),
+                payment.getPublicId(), reason));
     }
 
     // ---------------------------------------------------------------- close

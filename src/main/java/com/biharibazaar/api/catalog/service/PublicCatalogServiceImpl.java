@@ -9,6 +9,7 @@ import com.biharibazaar.api.catalog.dto.CategoryNodeResponse;
 import com.biharibazaar.api.catalog.dto.HomeFeedResponse;
 import com.biharibazaar.api.catalog.dto.ProductDetailResponse;
 import com.biharibazaar.api.catalog.dto.ProductSummaryResponse;
+import com.biharibazaar.api.catalog.dto.RatingResponse;
 import com.biharibazaar.api.catalog.dto.VariantResponse;
 import com.biharibazaar.api.catalog.mapper.CatalogMapper;
 import com.biharibazaar.api.catalog.repository.BannerRepository;
@@ -63,6 +64,7 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
     private final BannerRepository bannerRepository;
     private final StockAvailabilityService stockAvailabilityService;
     private final CatalogMapper mapper;
+    private final ProductRatingSource ratings;
     private final CacheManager cacheManager;
     private final Clock clock;
 
@@ -116,7 +118,9 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
                     .withStockStatus(stock.getOrDefault(cached.variantIds().get(i), StockStatus.OUT_OF_STOCK)));
         }
         StockStatus overall = CatalogMapper.best(variants.stream().map(VariantResponse::stockStatus).toList());
-        return cached.detail().withStock(variants, overall);
+        RatingResponse rating = ratings.ratings(List.of(cached.productId())).getOrDefault(cached.productId(),
+                RatingResponse.NONE);
+        return cached.detail().withStock(variants, overall).withRating(rating);
     }
 
     @Override
@@ -172,7 +176,7 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
         CategoryTree tree = categoryTreeService.storefrontTree();
         ProductDetailResponse detail = mapper.detail(product, tree.breadcrumbs(product.getCategory().getId()));
         List<Long> variantIds = product.liveVariants().stream().map(ProductVariant::getId).toList();
-        return new CachedDetail(detail, variantIds);
+        return new CachedDetail(detail, product.getId(), variantIds);
     }
 
     private Product visibleProduct(String slug) {
@@ -194,7 +198,8 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
         Collection<Long> variantIds = ordered.stream().flatMap(p -> p.liveVariants().stream())
                 .map(ProductVariant::getId).toList();
         Map<Long, StockStatus> stock = stockAvailabilityService.statusByVariantId(variantIds);
-        return ordered.stream().map(product -> mapper.summary(product, stock)).toList();
+        Map<Long, RatingResponse> rating = ratings.ratings(ordered.stream().map(Product::getId).toList());
+        return ordered.stream().map(product -> mapper.summary(product, stock, rating)).toList();
     }
 
     /**
@@ -221,7 +226,7 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
         return amount == null ? null : Money.ofMajor(amount, CURRENCY).amountMinor();
     }
 
-    record CachedDetail(ProductDetailResponse detail, List<Long> variantIds) {
+    record CachedDetail(ProductDetailResponse detail, Long productId, List<Long> variantIds) {
     }
 
     record RelatedIds(List<Long> ids) {

@@ -5,8 +5,18 @@
 <th:block th:fragment="content">
     <p>Hi <span th:text="${name}">there</span>,</p>
     <p>A parcel for order <strong th:text="${orderNumber}">ORD-2026-000001</strong> was delivered. Enjoy!</p>
-    <p>If something is damaged, wrong or missing, keep the food and its packaging, take photos and report it soon from your
-        order page.</p>
+    <th:block th:unless="${#lists.isEmpty(products)}">
+        <p>How did you like it? A short review helps other shoppers, and helps the women's groups and small kitchens
+            in Bihar who make our food.</p>
+        <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:14px;">
+            <tr th:each="product : ${products}" style="border-top:1px solid #eee;">
+                <td th:text="${product.name}">Gaya Thekua</td>
+                <td style="text-align:right;"><a th:href="${product.url}" th:style="|color:${brand.primaryColor};font-weight:bold;|">Write a review</a></td>
+            </tr>
+        </table>
+    </th:block>
+    <p>If something is damaged, wrong or missing, keep the food and its packaging, take photos and report it soon from
+        <a th:href="${orderUrl}" th:style="|color:${brand.primaryColor};|">your order page</a>.</p>
 </th:block>
 </body>
 </html>

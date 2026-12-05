@@ -5,15 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${brandName}">Brand</title>
 </head>
-<body style="margin:0;padding:0;background:#f4f1ea;font-family:Helvetica,Arial,sans-serif;color:#2b2b2b;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:24px 0;">
+<body th:style="|margin:0;padding:0;background:${brand.backgroundColor};font-family:Helvetica,Arial,sans-serif;color:#2b2b2b;|">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+           th:style="|background:${brand.backgroundColor};padding:24px 0;|">
         <tr>
             <td align="center">
                 <table role="presentation" width="560" cellpadding="0" cellspacing="0"
                        style="max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;">
                     <tr>
-                        <td style="background:#8a3b12;padding:20px 32px;color:#ffffff;font-size:20px;font-weight:bold;"
-                            th:text="${brandName}">Brand</td>
+                        <td th:style="|background:${brand.primaryColor};padding:20px 32px;color:#ffffff;font-size:20px;font-weight:bold;|">
+                            <img th:if="${brand.hasLogo()}" th:src="${brand.logoUrl}" th:alt="${brandName}" height="40"
+                                 style="display:block;height:40px;border:0;">
+                            <span th:unless="${brand.hasLogo()}" th:text="${brandName}">Brand</span>
+                        </td>
                     </tr>
                     <tr>
                         <td style="padding:32px;font-size:15px;line-height:1.6;">
@@ -24,7 +28,16 @@
                         <td style="padding:20px 32px;background:#faf8f4;font-size:12px;color:#777777;line-height:1.5;">
                             Questions? Write to
                             <a th:href="'mailto:' + ${supportEmail}" th:text="${supportEmail}"
-                               style="color:#8a3b12;">support</a>.<br>
+                               th:style="|color:${brand.primaryColor};|">support</a>.<br>
+                            <th:block th:if="${footer}">
+                                You are receiving this because you agreed to hear about offers from
+                                <span th:text="${brandName}">Brand</span>.
+                                <a th:href="${footer.unsubscribeUrl}" th:style="|color:${brand.primaryColor};|">Unsubscribe</a>
+                                or <a th:href="${footer.preferencesUrl}" th:style="|color:${brand.primaryColor};|">choose
+                                    what you receive</a>.<br>
+                                <th:block th:each="line, stat : ${footer.postalAddress}"><span th:text="${line}">Address</span><span
+                                        th:unless="${stat.last}">, </span></th:block><br>
+                            </th:block>
                             &copy; <span th:text="${year}">2026</span> <span th:text="${brandName}">Brand</span>
                         </td>
                     </tr>

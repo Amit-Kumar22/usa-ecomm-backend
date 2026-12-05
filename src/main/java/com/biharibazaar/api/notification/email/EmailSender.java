@@ -1,7 +1,7 @@
 package com.biharibazaar.api.notification.email;
 
 /**
- * Transport for rendered emails (SMTP today; a provider API such as SES or SendGrid can replace it).
+ * Transport for rendered emails: SMTP, or the Amazon SES API (MAIL_PROVIDER).
  */
 public interface EmailSender {
 

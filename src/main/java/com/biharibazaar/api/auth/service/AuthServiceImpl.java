@@ -21,7 +21,6 @@ import com.biharibazaar.api.common.error.ConflictException;
 import com.biharibazaar.api.common.error.ErrorCode;
 import com.biharibazaar.api.common.error.ForbiddenException;
 import com.biharibazaar.api.common.error.UnauthorizedException;
-import com.biharibazaar.api.common.tx.AfterCommit;
 import com.biharibazaar.api.common.web.ClientInfo;
 import com.biharibazaar.api.notification.NotificationService;
 import com.biharibazaar.api.notification.NotificationService.Recipient;
@@ -89,7 +88,7 @@ public class AuthServiceImpl implements AuthService {
                 passwordEncoder.encode(request.password()), Boolean.TRUE.equals(request.marketingOptIn()), now));
         EmailVerificationService.IssuedCode code = emailVerificationService.issue(user);
         Recipient recipient = recipient(user);
-        AfterCommit.run(() -> notificationService.sendEmailVerificationCode(recipient, code.code(), code.validity()));
+        notificationService.sendEmailVerificationCode(recipient, code.code(), code.validity());
         log.info("Registered user {}", user.getPublicId());
         return new RegistrationResponse(user.getPublicId(), user.getEmail(), user.getStatus(), code.expiresAt());
     }
@@ -109,7 +108,7 @@ public class AuthServiceImpl implements AuthService {
         user.markEmailVerified(now);
         user.recordSuccessfulLogin(now);
         Recipient recipient = recipient(user);
-        AfterCommit.run(() -> notificationService.sendWelcome(recipient));
+        notificationService.sendWelcome(recipient);
         return sessionService.start(user, client);
     }
 
@@ -124,7 +123,7 @@ public class AuthServiceImpl implements AuthService {
         User user = pending.get();
         EmailVerificationService.IssuedCode code = emailVerificationService.issue(user);
         Recipient recipient = recipient(user);
-        AfterCommit.run(() -> notificationService.sendEmailVerificationCode(recipient, code.code(), code.validity()));
+        notificationService.sendEmailVerificationCode(recipient, code.code(), code.validity());
     }
 
     /**
@@ -201,7 +200,7 @@ public class AuthServiceImpl implements AuthService {
         user.recordSuccessfulLogin(now);
         if (created) {
             Recipient recipient = recipient(user);
-            AfterCommit.run(() -> notificationService.sendWelcome(recipient));
+            notificationService.sendWelcome(recipient);
         }
         return sessionService.start(user, client);
     }
@@ -238,7 +237,7 @@ public class AuthServiceImpl implements AuthService {
         PasswordResetService.IssuedLink link = passwordResetService.issue(user, PasswordResetToken.Purpose.RESET,
                 client.ipAddress());
         Recipient recipient = recipient(user);
-        AfterCommit.run(() -> notificationService.sendPasswordReset(recipient, link.token(), link.validity()));
+        notificationService.sendPasswordReset(recipient, link.token(), link.validity());
     }
 
     /**
@@ -257,7 +256,7 @@ public class AuthServiceImpl implements AuthService {
         user.markEmailVerified(now);
         sessionService.revokeAll(user, RevocationReason.PASSWORD_CHANGED);
         Recipient recipient = recipient(user);
-        AfterCommit.run(() -> notificationService.sendPasswordChanged(recipient));
+        notificationService.sendPasswordChanged(recipient);
         log.info("Password reset completed for user {}", user.getPublicId());
     }
 
@@ -272,7 +271,7 @@ public class AuthServiceImpl implements AuthService {
         user.changePassword(passwordEncoder.encode(request.newPassword()), Instant.now(clock));
         sessionService.revokeAll(user, RevocationReason.PASSWORD_CHANGED);
         Recipient recipient = recipient(user);
-        AfterCommit.run(() -> notificationService.sendPasswordChanged(recipient));
+        notificationService.sendPasswordChanged(recipient);
         return sessionService.start(user, client);
     }
 
@@ -287,7 +286,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private static Recipient recipient(User user) {
-        return new Recipient(user.getEmail(), user.getFullName());
+        return new Recipient(user.getEmail(), user.getFullName(), user.getId());
     }
 
     private static String truncate(String value, int max) {

@@ -2,6 +2,7 @@ package com.biharibazaar.api.issue.service;
 
 import com.biharibazaar.api.common.error.NotFoundException;
 import com.biharibazaar.api.common.money.Money;
+import com.biharibazaar.api.common.outbox.OutboxPublisher;
 import com.biharibazaar.api.common.tx.LockRetryTemplate;
 import com.biharibazaar.api.common.web.PageResponse;
 import com.biharibazaar.api.issue.domain.IssueStatus;
@@ -9,6 +10,7 @@ import com.biharibazaar.api.issue.domain.OrderIssue;
 import com.biharibazaar.api.issue.domain.OrderIssuePhoto;
 import com.biharibazaar.api.issue.dto.AdminIssueResponse;
 import com.biharibazaar.api.issue.dto.IssueRefundRequest;
+import com.biharibazaar.api.issue.event.IssueDecidedEvent;
 import com.biharibazaar.api.issue.repository.OrderIssuePhotoRepository;
 import com.biharibazaar.api.issue.repository.OrderIssueRepository;
 import com.biharibazaar.api.media.storage.PrivateFileStore;
@@ -54,6 +56,7 @@ public class AdminIssueServiceImpl implements AdminIssueService {
     private final ReshipmentService reshipments;
     private final PrivateFileStore files;
     private final IssueViews views;
+    private final OutboxPublisher outbox;
     private final Clock clock;
 
     @Override
@@ -118,6 +121,8 @@ public class AdminIssueServiceImpl implements AdminIssueService {
             OrderIssue issue = require(issuePublicId);
             issue.requireOpen();
             decision.accept(order, issue);
+            outbox.publish(order.getPublicId(), new IssueDecidedEvent(issue.getPublicId(), order.getPublicId(),
+                    order.getOrderNumber(), issue.getStatus().name(), issue.getResolutionNote()));
             log.info("Issue {} of order {} decided: {}", issuePublicId, order.getOrderNumber(), issue.getStatus());
             return view(issue, order);
         });

@@ -1,15 +1,21 @@
 package com.biharibazaar.api.notification;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 
 /**
- * Transactional messages to users. Implementations deliver asynchronously and never throw to the
- * caller: a failed delivery is logged and must not fail the business operation. Callers invoke these
- * methods after their transaction commits (see {@link com.biharibazaar.api.common.tx.AfterCommit}).
+ * Messages to customers and staff. Each call queues the message for every channel the recipient allows
+ * (email, push, SMS, the in-app inbox) in the caller's transaction, so it is sent only if that change
+ * commits. A job delivers the queue and retries failures with backoff.
  *
- * <p>Arguments carry secrets (codes, tokens). Implementations must not log them.
+ * <p>Calls for business events are deduplicated by the event's own id (order, parcel, refund, …), so an
+ * event delivered twice still produces each message once. Arguments can carry secrets (codes, tokens);
+ * they are stored encrypted and never logged.
  */
 public interface NotificationService {
+
+    // ---------------------------------------------------------------- account (email only)
 
     void sendEmailVerificationCode(Recipient recipient, String code, Duration validity);
 
@@ -21,29 +27,102 @@ public interface NotificationService {
 
     void sendPasswordChanged(Recipient recipient);
 
+    // ---------------------------------------------------------------- orders
+
     void sendOrderConfirmation(Recipient recipient, OrderEmail order);
 
     /**
-     * @param trackingUrl null when the courier has no tracking page for the parcel
+     * @param payableUntil when the customer can still pay, or null when the order can no longer be paid
      */
-    void sendOrderShipped(Recipient recipient, String orderNumber, String carrier, String trackingNumber, String trackingUrl);
+    void sendPaymentFailed(Recipient recipient, OrderRef order, String paymentId, Instant payableUntil);
 
-    void sendOrderDelivered(Recipient recipient, String orderNumber);
+    void sendOrderShipped(Recipient recipient, OrderRef order, Parcel parcel);
+
+    void sendOrderOutForDelivery(Recipient recipient, OrderRef order, Parcel parcel, Instant occurredAt);
+
+    /**
+     * @param products the parcel's products, each with a link to review it
+     */
+    void sendOrderDelivered(Recipient recipient, OrderRef order, String shipmentId, List<ReviewableProduct> products);
 
     /**
      * @param refundStarted true when the customer had paid
      */
-    void sendOrderCancelled(Recipient recipient, String orderNumber, boolean refundStarted);
+    void sendOrderCancelled(Recipient recipient, OrderRef order, boolean refundStarted);
 
-    void sendRefundIssued(Recipient recipient, String orderNumber, String amount);
+    void sendRefundIssued(Recipient recipient, OrderRef order, String refundId, String amount);
+
+    void sendIssueUpdate(Recipient recipient, OrderRef order, IssueUpdate update);
+
+    // ---------------------------------------------------------------- catalog and engagement
+
+    void sendBackInStock(Recipient recipient, BackInStock alert);
+
+    /**
+     * Marketing: sent only with marketing consent, and with an unsubscribe link.
+     */
+    void sendAbandonedCart(Recipient recipient, AbandonedCart cart);
+
+    void sendReviewModerated(Recipient recipient, ReviewModeration moderation);
+
+    // ---------------------------------------------------------------- staff
 
     /**
      * Tells an admin that an order needs attention.
+     *
+     * @param eventKey identifies the occurrence, so a repeated event does not alert twice
      */
-    void sendOrderReviewAlert(Recipient recipient, String orderNumber, String reason);
+    void sendOrderReviewAlert(Recipient recipient, OrderRef order, String reason, String eventKey);
 
     void sendInventoryAlert(Recipient recipient, InventoryAlert alert);
 
-    record Recipient(String email, String name) {
+    /**
+     * @param userId the recipient's account, or null for an address from configuration. Push, SMS, the
+     *               inbox and marketing consent need it
+     */
+    record Recipient(String email, String name, Long userId) {
+
+        public Recipient(String email, String name) {
+            this(email, name, null);
+        }
+    }
+
+    record OrderRef(String orderId, String orderNumber) {
+    }
+
+    /**
+     * @param trackingUrl null when the courier has no tracking page for the parcel
+     */
+    record Parcel(String shipmentId, String carrier, String trackingNumber, String trackingUrl) {
+    }
+
+    record ReviewableProduct(String productId, String slug, String name) {
+    }
+
+    /**
+     * @param status        REFUND_APPROVED, RESHIP_APPROVED or REJECTED
+     * @param resolution    our answer as shown to the customer
+     */
+    record IssueUpdate(String issueId, String status, String resolution) {
+    }
+
+    record BackInStock(String subscriptionId, Instant notifiedAt, String productId, String slug, String productName,
+                       String variantName) {
+    }
+
+    /**
+     * @param activityAt the cart's last activity; one reminder is sent per period of inactivity
+     */
+    record AbandonedCart(String cartId, Instant activityAt, List<CartLine> lines) {
+    }
+
+    record CartLine(String name, int quantity, String price) {
+    }
+
+    /**
+     * @param reason why it was rejected; null when approved
+     */
+    record ReviewModeration(String reviewId, String productId, String slug, String productName, boolean approved,
+                            String reason, Instant moderatedAt) {
     }
 }

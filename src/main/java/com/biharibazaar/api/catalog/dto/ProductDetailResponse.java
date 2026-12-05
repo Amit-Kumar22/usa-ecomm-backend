@@ -32,12 +32,22 @@ public record ProductDetailResponse(
         String seoDescription,
         List<ImageResponse> images,
         List<VariantResponse> variants,
-        @Schema(description = "Best status across variants") StockStatus stockStatus
+        @Schema(description = "Best status across variants") StockStatus stockStatus,
+        @Schema(description = "Average of approved reviews; the reviews are at /public/catalog/products/{slug}/reviews")
+        RatingResponse rating
 ) {
 
     public ProductDetailResponse withStock(List<VariantResponse> stockedVariants, StockStatus overall) {
         return new ProductDetailResponse(publicId, slug, name, shortDescription, description, originPlace, originStory,
                 brand, veg, category, breadcrumbs, tags, allergens, ingredients, nutrition, shelfLifeDays,
-                storageInstructions, countryOfOrigin, fragile, seoTitle, seoDescription, images, stockedVariants, overall);
+                storageInstructions, countryOfOrigin, fragile, seoTitle, seoDescription, images, stockedVariants, overall,
+                rating);
+    }
+
+    public ProductDetailResponse withRating(RatingResponse current) {
+        return new ProductDetailResponse(publicId, slug, name, shortDescription, description, originPlace, originStory,
+                brand, veg, category, breadcrumbs, tags, allergens, ingredients, nutrition, shelfLifeDays,
+                storageInstructions, countryOfOrigin, fragile, seoTitle, seoDescription, images, variants, stockStatus,
+                current);
     }
 }

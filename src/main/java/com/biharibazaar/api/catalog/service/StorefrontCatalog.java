@@ -2,6 +2,7 @@ package com.biharibazaar.api.catalog.service;
 
 import com.biharibazaar.api.catalog.domain.Category;
 import com.biharibazaar.api.catalog.domain.Product;
+import com.biharibazaar.api.catalog.dto.RatingResponse;
 import com.biharibazaar.api.catalog.domain.ProductVariant;
 import com.biharibazaar.api.catalog.dto.ProductSummaryResponse;
 import com.biharibazaar.api.catalog.mapper.CatalogMapper;
@@ -35,6 +36,7 @@ public class StorefrontCatalog {
     private final ProductRepository productRepository;
     private final StockAvailabilityService stockAvailabilityService;
     private final CatalogMapper mapper;
+    private final ProductRatingSource ratings;
 
     /**
      * Includes hidden and deleted variants (with {@code purchasable=false}) so they can still be named.
@@ -74,8 +76,9 @@ public class StorefrontCatalog {
         List<Long> variantIds = products.stream().flatMap(product -> product.liveVariants().stream())
                 .map(ProductVariant::getId).toList();
         Map<Long, StockStatus> stock = stockAvailabilityService.statusByVariantId(variantIds);
+        Map<Long, RatingResponse> rating = ratings.ratings(products.stream().map(Product::getId).toList());
         return products.stream().collect(Collectors.toMap(Product::getId, product -> new ProductCard(
-                mapper.summary(product, stock), isVisible(product) && !product.liveVariants().isEmpty())));
+                mapper.summary(product, stock, rating), isVisible(product) && !product.liveVariants().isEmpty())));
     }
 
     private StorefrontVariant toVariant(ProductVariant variant) {

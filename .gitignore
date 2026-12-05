@@ -10,6 +10,9 @@ target/
 *.key
 *.p12
 *.jks
+# Firebase / Google service account keys
+*firebase*.json
+*service-account*.json
 
 # Local media uploads
 var/

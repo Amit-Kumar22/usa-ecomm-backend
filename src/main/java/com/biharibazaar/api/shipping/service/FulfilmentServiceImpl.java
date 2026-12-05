@@ -20,6 +20,7 @@ import com.biharibazaar.api.order.domain.OrderActor;
 import com.biharibazaar.api.order.domain.OrderStateMachine;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.order.event.OrderDeliveredEvent;
+import com.biharibazaar.api.order.event.OrderOutForDeliveryEvent;
 import com.biharibazaar.api.order.event.OrderShippedEvent;
 import com.biharibazaar.api.order.repository.CustomerOrderRepository;
 import com.biharibazaar.api.security.Role;
@@ -299,6 +300,10 @@ public class FulfilmentServiceImpl implements FulfilmentService {
         if (shipment.getKind() == ShipmentKind.ORIGINAL && order.getStatus().isHandedOver()
                 && OrderStateMachine.isAllowed(order, next)) {
             stateMachine.transition(order, next, OrderActor.staff(staffId), request.description().strip());
+        }
+        if (request.status() == ShipmentStatus.OUT_FOR_DELIVERY) {
+            outbox.publish(order.getPublicId(), new OrderOutForDeliveryEvent(order.getPublicId(), order.getOrderNumber(),
+                    shipment.getPublicId(), occurredAt));
         }
         if (request.status() == ShipmentStatus.DELIVERED) {
             outbox.publish(order.getPublicId(),

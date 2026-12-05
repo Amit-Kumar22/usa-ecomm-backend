@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p th:text="${outcome}">We have reviewed the problem you reported.</p>
+    <p>Order: <strong th:text="${orderNumber}">ORD-2026-000001</strong></p>
+    <p th:if="${resolution}" style="background:#faf8f4;padding:12px 16px;border-radius:6px;" th:text="${resolution}">Our note</p>
+    <p style="margin:28px 0;"><a th:href="${orderUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">View your order</a></p>
+</th:block>
+</body>
+</html>

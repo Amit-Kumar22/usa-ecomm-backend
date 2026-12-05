@@ -19,6 +19,7 @@ public record ProductSummaryResponse(
         @Schema(example = "500 g") String defaultVariantName,
         @Schema(example = "2") int variantCount,
         @Schema(example = "IN_STOCK") StockStatus stockStatus,
-        Set<String> tags
+        Set<String> tags,
+        @Schema(description = "Average of approved reviews") RatingResponse rating
 ) {
 }

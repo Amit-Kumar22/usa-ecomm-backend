@@ -8,7 +8,7 @@
     <p>Tracking number: <strong th:text="${trackingNumber}">1234567890</strong></p>
     <p th:if="${trackingUrl}" style="margin:28px 0;">
         <a th:href="${trackingUrl}"
-           style="background:#8a3b12;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">Track your parcel</a>
+           th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">Track your parcel</a>
     </p>
     <p>Import duties are already paid. If anyone asks you for more, contact us before you pay.</p>
 </th:block>

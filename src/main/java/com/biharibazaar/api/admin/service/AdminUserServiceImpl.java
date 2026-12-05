@@ -13,7 +13,6 @@ import com.biharibazaar.api.common.error.ErrorCode;
 import com.biharibazaar.api.common.error.FieldErrorItem;
 import com.biharibazaar.api.common.error.ForbiddenException;
 import com.biharibazaar.api.common.error.ValidationException;
-import com.biharibazaar.api.common.tx.AfterCommit;
 import com.biharibazaar.api.common.web.PageResponse;
 import com.biharibazaar.api.common.web.SortWhitelist;
 import com.biharibazaar.api.notification.NotificationService;
@@ -139,8 +138,8 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
         User staff = userRepository.save(User.createStaff(email, request.fullName(), request.phone(), request.roles()));
         PasswordResetService.IssuedLink invite = passwordResetService.issue(staff, PasswordResetToken.Purpose.INVITE, null);
-        NotificationService.Recipient recipient = new NotificationService.Recipient(staff.getEmail(), staff.getFullName());
-        AfterCommit.run(() -> notificationService.sendStaffInvitation(recipient, invite.token(), invite.validity()));
+        NotificationService.Recipient recipient = new NotificationService.Recipient(staff.getEmail(), staff.getFullName(), staff.getId());
+        notificationService.sendStaffInvitation(recipient, invite.token(), invite.validity());
         log.info("Staff user {} created with roles {}", staff.getPublicId(), request.roles());
         return mapper.toResponse(staff);
     }
