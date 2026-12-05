@@ -307,6 +307,14 @@ app:
     # How long after delivery customers can report a problem.
     report-window: ${ISSUE_REPORT_WINDOW:7d}
     max-photos: 5
+  report:
+    # Days on the dashboard and in reports start at midnight in this time zone.
+    time-zone: ${REPORT_TIME_ZONE:America/New_York}
+    dashboard-cache-ttl: 60s
+    top-products: 10
+    max-range-days: 366
+    # Longest report that is built in one request; bigger ranges must be split.
+    max-rows: 50000
   payment:
     # Safety switch: PAYPAL_MODE=live refuses to start unless this is true.
     allow-live: ${PAYMENT_ALLOW_LIVE:false}

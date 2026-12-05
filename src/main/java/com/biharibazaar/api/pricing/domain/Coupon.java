@@ -1,5 +1,6 @@
 package com.biharibazaar.api.pricing.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.money.Currencies;
 import com.biharibazaar.api.common.money.Money;
@@ -29,6 +30,7 @@ import java.util.Set;
  * refer to it.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "coupons")
 public class Coupon extends BaseEntity {

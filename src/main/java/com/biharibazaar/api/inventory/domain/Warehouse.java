@@ -1,5 +1,6 @@
 package com.biharibazaar.api.inventory.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,6 +15,7 @@ import java.time.ZoneId;
 import java.util.Objects;
 
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "warehouses")
 public class Warehouse extends BaseEntity {

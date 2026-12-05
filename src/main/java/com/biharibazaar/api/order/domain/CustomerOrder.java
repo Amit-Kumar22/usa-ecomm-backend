@@ -1,5 +1,6 @@
 package com.biharibazaar.api.order.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.catalog.service.StorefrontVariant;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.money.Money;
@@ -32,6 +33,7 @@ import java.util.Objects;
  * and never change; only its status and payment fields do. Orders are never deleted.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "orders")
 public class CustomerOrder extends BaseEntity {

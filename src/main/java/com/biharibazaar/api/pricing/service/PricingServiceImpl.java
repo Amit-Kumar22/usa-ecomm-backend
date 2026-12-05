@@ -4,6 +4,7 @@ import com.biharibazaar.api.common.error.ApiException;
 import com.biharibazaar.api.common.money.Currencies;
 import com.biharibazaar.api.common.money.Money;
 import com.biharibazaar.api.pricing.config.PricingProperties;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.shipping.domain.ServiceLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class PricingServiceImpl implements PricingService {
     private final DutyCalculator dutyCalculator;
     private final SalesTaxCalculator salesTaxCalculator;
     private final PricingProperties properties;
+    private final StoreSettingsProvider storeSettings;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = ApiException.class)
@@ -63,9 +65,10 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     public Money shippingFee(ServiceLevel level, Money providerPrice, Money goods) {
-        boolean free = properties.freeShippingThreshold() != null
+        Money threshold = storeSettings.current().freeShippingThreshold();
+        boolean free = threshold != null
                 && properties.freeShippingServiceLevels().contains(level)
-                && !goods.isLessThan(Money.ofMajor(properties.freeShippingThreshold(), Currencies.SELLING));
+                && !goods.isLessThan(threshold);
         return free ? Money.zero(Currencies.SELLING) : providerPrice;
     }
 

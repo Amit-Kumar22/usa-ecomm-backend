@@ -1,5 +1,6 @@
 package com.biharibazaar.api.shipping.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.money.Money;
 import jakarta.persistence.AttributeOverride;
@@ -22,6 +23,7 @@ import java.util.Objects;
  * The price for chargeable weights up to and including {@code upToWeightG} that no smaller slab covers.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "shipping_rates")
 public class ShippingRate extends BaseEntity {

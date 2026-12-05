@@ -1,5 +1,6 @@
 package com.biharibazaar.api.inventory.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "variant_inventory_settings")
 @jakarta.persistence.EntityListeners(AuditingEntityListener.class)

@@ -1,5 +1,6 @@
 package com.biharibazaar.api.issue.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.error.ConflictException;
 import com.biharibazaar.api.common.error.ErrorCode;
@@ -29,6 +30,7 @@ import java.util.Objects;
  * approves a refund or a replacement instead. Each report is decided once.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "order_issues")
 public class OrderIssue extends BaseEntity {

@@ -1,8 +1,10 @@
 package com.biharibazaar.api.shipping.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.error.ConflictException;
 import com.biharibazaar.api.common.error.ErrorCode;
+import com.biharibazaar.api.common.money.Money;
 import com.biharibazaar.api.inventory.service.ReservationResult;
 import com.biharibazaar.api.order.domain.CustomerOrder;
 import com.biharibazaar.api.order.domain.OrderItem;
@@ -32,6 +34,7 @@ import java.util.Objects;
  * order has at most one open shipment at a time.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "shipments")
 public class Shipment extends BaseEntity {
@@ -81,6 +84,13 @@ public class Shipment extends BaseEntity {
 
     @Column(name = "tracking_url", length = 512)
     private String trackingUrl;
+
+    @Column(name = "shipping_cost_minor")
+    private Long shippingCostMinor;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "shipping_cost_currency", length = 3)
+    private String shippingCostCurrency;
 
     @Column(name = "prior_notice_number", length = 32)
     private String priorNoticeNumber;
@@ -188,6 +198,22 @@ public class Shipment extends BaseEntity {
         this.trackingNumber = null;
         this.trackingUrl = null;
         this.status = ShipmentStatus.PACKED;
+    }
+
+    /**
+     * What the courier billed us, for the cost report. Can be entered or corrected at any time, as bills
+     * often arrive after delivery.
+     */
+    public void recordShippingCost(Money cost) {
+        if (status == ShipmentStatus.CANCELLED) {
+            throw new ConflictException(ErrorCode.SHIPMENT_STATE_CONFLICT, "This shipment was cancelled.");
+        }
+        this.shippingCostMinor = cost.amountMinor();
+        this.shippingCostCurrency = cost.currency();
+    }
+
+    public Money shippingCost() {
+        return shippingCostMinor == null ? null : Money.ofMinor(shippingCostMinor, shippingCostCurrency);
     }
 
     public void recordPriorNotice(String confirmationNumber) {

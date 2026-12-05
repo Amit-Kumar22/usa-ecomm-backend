@@ -1,5 +1,6 @@
 package com.biharibazaar.api.inventory.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.error.BusinessRuleException;
 import com.biharibazaar.api.common.error.ErrorCode;
@@ -28,6 +29,7 @@ import java.util.Objects;
  * recorded in the stock ledger by the caller. Mutations must happen on a row locked FOR UPDATE.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "stock_batches")
 public class StockBatch extends BaseEntity {

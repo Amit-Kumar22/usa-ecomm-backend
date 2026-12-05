@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.media.domain.MediaAsset;
 import jakarta.persistence.Column;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "categories")
 public class Category extends BaseEntity {

@@ -2,6 +2,7 @@ package com.biharibazaar.api.pricing;
 
 import com.biharibazaar.api.common.money.Money;
 import com.biharibazaar.api.pricing.config.PricingProperties;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.pricing.domain.Coupon;
 import com.biharibazaar.api.pricing.domain.CustomsFeeSetting;
 import com.biharibazaar.api.pricing.domain.DutyRate;
@@ -21,6 +22,7 @@ import com.biharibazaar.api.shipping.domain.ServiceLevel;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -54,7 +56,16 @@ class PricingFixture {
     PricingServiceImpl pricing(String packagingFee, String freeShippingThreshold) {
         return new PricingServiceImpl(couponService, new ConfiguredDutyCalculator(dutyRates, customsFees),
                 new StateRuleSalesTaxCalculator(taxRules), new PricingProperties(new BigDecimal(packagingFee),
-                freeShippingThreshold == null ? null : new BigDecimal(freeShippingThreshold), Set.of(ServiceLevel.STANDARD)));
+                freeShippingThreshold == null ? null : new BigDecimal(freeShippingThreshold), Set.of(ServiceLevel.STANDARD)),
+                storeSettings(freeShippingThreshold));
+    }
+
+    private static StoreSettingsProvider storeSettings(String freeShippingThreshold) {
+        StoreSettingsProvider provider = mock(StoreSettingsProvider.class);
+        when(provider.current()).thenReturn(new StoreSettingsProvider.Effective(false, Money.zero("USD"),
+                freeShippingThreshold == null ? null : Money.ofMajor(new BigDecimal(freeShippingThreshold), "USD"),
+                Duration.ofMinutes(15), "support@example.com", null, null));
+        return provider;
     }
 
     void duties(String percent, long customsFeeCents) {

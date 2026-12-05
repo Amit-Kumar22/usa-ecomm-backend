@@ -552,8 +552,9 @@ class OrderLifecycleIT extends AbstractIntegrationTest {
         assertThat(api.get("/api/v1/admin/issues?status=OPEN&size=100", support).raw()).contains(issue);
 
         Map<String, Object> refund = Map.of("amount", "12.99", "note", "Sorry, refunded");
-        assertThat(api.post("/api/v1/admin/issues/" + issue + "/refund", refund, support).status()).isEqualTo(403);
-        assertThat(api.post("/api/v1/admin/issues/" + issue + "/refund", Map.of("amount", "73.16", "note", "x"), admin)
+        assertThat(api.post("/api/v1/admin/issues/" + issue + "/refund", refund, staff.staffToken("WAREHOUSE_STAFF"))
+                .status()).isEqualTo(403);
+        assertThat(api.post("/api/v1/admin/issues/" + issue + "/refund", Map.of("amount", "73.16", "note", "x"), support)
                 .errorCode()).isEqualTo("REFUND_LIMIT_EXCEEDED");
         List<ApiClient.Response> decisions = together(3,
                 () -> api.post("/api/v1/admin/issues/" + issue + "/refund", refund, admin));

@@ -117,7 +117,11 @@ public enum ErrorCode {
     VARIANT_IN_STOCK(HttpStatus.CONFLICT, "Variant is in stock"),
     STOCK_ALERT_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Too many stock alerts"),
     REVIEW_NOT_ALLOWED(HttpStatus.FORBIDDEN, "Review not allowed"),
-    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "Review already exists");
+    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "Review already exists"),
+
+    // Phase 9: admin reports, audit and settings
+    EXCHANGE_RATE_MISSING(HttpStatus.UNPROCESSABLE_ENTITY, "Exchange rate missing"),
+    INVALID_REPORT_RANGE(HttpStatus.BAD_REQUEST, "Invalid report range");
 
     private final HttpStatus status;
     private final String title;

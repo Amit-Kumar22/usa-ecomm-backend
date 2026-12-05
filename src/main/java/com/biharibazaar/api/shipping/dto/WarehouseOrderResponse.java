@@ -1,5 +1,6 @@
 package com.biharibazaar.api.shipping.dto;
 
+import com.biharibazaar.api.catalog.dto.MoneyResponse;
 import com.biharibazaar.api.order.domain.OrderStatus;
 import com.biharibazaar.api.order.dto.ShippingAddressResponse;
 import com.biharibazaar.api.shipping.domain.ServiceLevel;
@@ -40,6 +41,7 @@ public record WarehouseOrderResponse(
             String carrier,
             String trackingNumber,
             String trackingUrl,
+            @Schema(description = "What the courier billed us; null until entered") MoneyResponse shippingCost,
             Instant shippedAt
     ) {
     }

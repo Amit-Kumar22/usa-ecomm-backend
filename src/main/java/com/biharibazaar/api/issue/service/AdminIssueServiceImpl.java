@@ -89,6 +89,7 @@ public class AdminIssueServiceImpl implements AdminIssueService {
     }
 
     @Override
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
     public AdminIssueResponse refund(String staffId, String issuePublicId, IssueRefundRequest request) {
         AtomicReference<Long> refundId = new AtomicReference<>();
         AdminIssueResponse response = decide(issuePublicId, (order, issue) -> {
@@ -101,6 +102,7 @@ public class AdminIssueServiceImpl implements AdminIssueService {
     }
 
     @Override
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
     public AdminIssueResponse reship(String staffId, String issuePublicId, String note) {
         return decide(issuePublicId, (order, issue) -> {
             Map<OrderItem, Integer> quantities = new LinkedHashMap<>();
@@ -110,6 +112,7 @@ public class AdminIssueServiceImpl implements AdminIssueService {
     }
 
     @Override
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
     public AdminIssueResponse reject(String staffId, String issuePublicId, String note) {
         return decide(issuePublicId, (order, issue) -> issue.reject(staffId, note.strip(), Instant.now(clock)));
     }

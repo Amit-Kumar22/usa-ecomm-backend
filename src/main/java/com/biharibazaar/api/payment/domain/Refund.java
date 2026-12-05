@@ -1,5 +1,6 @@
 package com.biharibazaar.api.payment.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.money.Money;
 import jakarta.persistence.Column;
@@ -21,6 +22,7 @@ import java.util.Objects;
  * refund twice.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "refunds")
 public class Refund extends BaseEntity {

@@ -101,6 +101,7 @@ mvn test              # unit tests only, no Docker needed
 | `PAYMENT_ALERT_EMAILS` | no | all | Who is told about orders that need review; empty = all active ADMIN/SUPER_ADMIN users |
 | `FULFILMENT_REQUIRE_PRIOR_NOTICE` | no | all | Food parcels need an FDA Prior Notice number before shipping. Default `true` |
 | `ISSUE_REPORT_WINDOW` | no | all | How long after delivery customers can report problems. Default `7d` |
+| `REPORT_TIME_ZONE` | no | all | Dashboard and report days start at midnight here. Default `America/New_York` |
 | `MAIL_PROVIDER` | no | all | `SMTP` (default, uses `MAIL_HOST`…) or `SES` (Amazon SES API) |
 | `SES_REGION` | SES | all | SES region. Default `us-east-1` |
 | `SES_ACCESS_KEY` / `SES_SECRET_KEY` | no | all | IAM key with `ses:SendEmail`. Blank: the default AWS credentials (instance role) |
@@ -320,6 +321,19 @@ Only `OrderStateMachine` changes a status. It holds the table of allowed changes
 | Back in stock | Customers subscribe to an out-of-stock variant. When a QC-passed batch or a positive adjustment makes it available, everyone waiting is told once (email, push, in-app). |
 | Cart reminder | Every 30 min, carts of signed-in customers with marketing consent, untouched for 6-72 h, get one email per change of the cart. |
 
+## Admin dashboard, reports, audit & settings
+
+| Topic | Rule |
+|---|---|
+| Dashboard | `GET /admin/dashboard?range=TODAY\|LAST_7_DAYS\|LAST_30_DAYS\|THIS_MONTH\|LAST_MONTH\|CUSTOM&from&to`. Revenue, orders, AOV and orders by state count orders by the day they were **paid**; conversion and orders by status count orders by the day they were **placed**. Days are in `REPORT_TIME_ZONE`. Stock warnings and open issues are "now". Answers are cached for 60 s. |
+| Reports | `GET /admin/reports/{report}` (JSON) and `/admin/reports/{report}/export?format=CSV\|XLSX`: `sales`, `product-sales`, `inventory-valuation` (INR at batch cost, now), `gross-margin`, `coupon-usage`, `shipping-cost`, `refunds`, `gst-export` (per shipped line, value as on the commercial invoice, IGST 0 under LUT). At most 50,000 rows and 366 days per report. |
+| Exchange rates | `/admin/exchange-rates`: INR per USD from an effective date. Used only for gross margin, INR courier bills and the GST register; never for prices or invoices. A report that needs a missing rate answers 422 `EXCHANGE_RATE_MISSING`. |
+| Courier bills | `PUT /warehouse/shipments/{id}/cost` (USD or INR) feeds the shipping cost report. |
+| Audit log | Every insert, update and (soft) delete by a signed-in staff member of products, variants, prices, categories, coupons, tax/duty/shipping rates, stock batches and adjustments, suppliers, purchase orders, orders, shipments, refunds, issues, reviews, users (roles too) and settings is written to `audit_logs` in the same transaction: field-level before/after (secrets masked as `***`), actor, IP, user agent, request path and trace id. Customer actions and background jobs are not logged. Search: `GET /admin/audit-logs`. Add `@AuditTrail` to audit a new entity. |
+| Store settings | `/admin/store-settings`: minimum order, free-shipping threshold, stock hold time (5-120 min) and support email/WhatsApp. Until saved, the env defaults apply. Changes reach checkout within a second on this server. The storefront reads `GET /public/store`. |
+| Pages | `/admin/pages/{slug}` for `about`, `shipping-policy`, `refund-policy`, `privacy-policy`, `terms`, in Markdown. Public once published: `GET /public/pages`, `GET /public/pages/{slug}`. Render Markdown without raw HTML. |
+| SUPPORT role | Reads orders, customers, issue reports and photos, adds order notes, and decides issue reports (refund up to what is refundable, replacement, reject). Cannot cancel orders, refund orders directly, see payments, reports, the dashboard or settings. |
+
 ## Folder structure
 
 ```
@@ -352,7 +366,10 @@ src/main/java/com/biharibazaar/api
 ├── company/           exporter details for invoices
 ├── document/          invoice, commercial invoice and packing list PDFs
 ├── issue/             reports of damaged, wrong or missing items
-├── audit/
+├── audit/             Hibernate listener writing staff changes to audit_logs, search API
+├── report/            dashboard, reports (CSV/XLSX via Apache POI), exchange rates
+├── settings/          store settings, public store info
+├── cms/               static pages (about, policies, terms)
 src/main/resources
 ├── application.yml, application-{local,test,prod}.yml
 ├── logback-spring.xml

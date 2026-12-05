@@ -1,5 +1,6 @@
 package com.biharibazaar.api.procurement.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -17,6 +18,7 @@ import java.util.Objects;
  * A local Bihar producer or supplier (home kitchens, mills, makhana processors).
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "suppliers")
 public class Supplier extends BaseEntity {

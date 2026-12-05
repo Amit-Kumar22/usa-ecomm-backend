@@ -1,5 +1,6 @@
 package com.biharibazaar.api.procurement.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.catalog.domain.ProductVariant;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.error.BusinessRuleException;
@@ -31,6 +32,7 @@ import java.util.Objects;
  * received quantities are driven by goods receipts.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "purchase_orders")
 public class PurchaseOrder extends BaseEntity {

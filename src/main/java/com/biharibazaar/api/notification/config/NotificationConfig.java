@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.client.RestClient;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -37,7 +38,8 @@ import java.time.Duration;
 public class NotificationConfig {
 
     @Bean
-    public EmailSender emailSender(NotificationProperties properties, ObjectProvider<JavaMailSender> mailSender) {
+    public EmailSender emailSender(NotificationProperties properties, ObjectProvider<JavaMailSender> mailSender,
+                                   StoreSettingsProvider storeSettings) {
         NotificationProperties.Mail mail = properties.mail();
         if (mail.provider() == NotificationProperties.Mail.Provider.SES) {
             NotificationProperties.Ses ses = mail.ses();
@@ -49,9 +51,9 @@ public class NotificationConfig {
                     ? StaticCredentialsProvider.create(AwsBasicCredentials.create(ses.accessKey(), ses.secretKey()))
                     : DefaultCredentialsProvider.builder().build());
             log.info("Email is sent through Amazon SES ({})", ses.region());
-            return new SesEmailSender(builder.build(), properties);
+            return new SesEmailSender(builder.build(), properties, () -> storeSettings.current().supportEmail());
         }
-        return new SmtpEmailSender(mailSender.getObject(), properties);
+        return new SmtpEmailSender(mailSender.getObject(), properties, () -> storeSettings.current().supportEmail());
     }
 
     @Bean

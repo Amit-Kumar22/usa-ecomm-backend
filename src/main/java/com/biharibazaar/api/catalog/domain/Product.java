@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.media.domain.MediaAsset;
 import jakarta.persistence.CascadeType;
@@ -36,6 +37,7 @@ import java.util.TreeSet;
  * (country of origin, HS code). Variants and images are managed through this aggregate.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "products")
 public class Product extends BaseEntity {

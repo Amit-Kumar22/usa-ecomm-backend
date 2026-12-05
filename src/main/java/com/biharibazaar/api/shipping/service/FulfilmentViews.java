@@ -1,5 +1,6 @@
 package com.biharibazaar.api.shipping.service;
 
+import com.biharibazaar.api.catalog.dto.MoneyResponse;
 import com.biharibazaar.api.common.error.BusinessRuleException;
 import com.biharibazaar.api.common.error.ErrorCode;
 import com.biharibazaar.api.inventory.domain.StockBatch;
@@ -80,7 +81,8 @@ public class FulfilmentViews {
         return new WarehouseOrderResponse.FulfilmentResponse(s.getPublicId(), s.getKind(), s.getStatus(), picks,
                 s.isPicked(), s.netWeightG(), s.getBoxName(), s.getLengthMm(), s.getWidthMm(), s.getHeightMm(),
                 s.getGrossWeightG(), priorNoticePolicy.isRequired(s), s.getPriorNoticeNumber(), s.getProvider(),
-                s.getCarrier(), s.getTrackingNumber(), s.getTrackingUrl(), s.getShippedAt());
+                s.getCarrier(), s.getTrackingNumber(), s.getTrackingUrl(), MoneyResponse.of(s.shippingCost()),
+                s.getShippedAt());
     }
 
     private Map<Long, VariantDirectory.VariantInfo> variants(Shipment shipment) {

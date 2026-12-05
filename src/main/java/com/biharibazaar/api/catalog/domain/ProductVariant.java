@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.money.Money;
 import jakarta.persistence.AttributeOverride;
@@ -20,6 +21,7 @@ import java.util.Objects;
  * INR purchase cost from the Bihar supplier and must never be exposed on public APIs.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "product_variants")
 public class ProductVariant extends BaseEntity {

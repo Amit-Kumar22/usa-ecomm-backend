@@ -1,5 +1,6 @@
 package com.biharibazaar.api.pricing.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,6 +15,7 @@ import java.util.Objects;
  * additional tariffs.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "duty_rates")
 public class DutyRate extends BaseEntity {

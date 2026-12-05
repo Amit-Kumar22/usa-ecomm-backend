@@ -14,6 +14,7 @@ import software.amazon.awssdk.services.sesv2.model.MessageHeader;
 import software.amazon.awssdk.services.sesv2.model.MessageRejectedException;
 import software.amazon.awssdk.services.sesv2.model.SendEmailRequest;
 
+import java.util.function.Supplier;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
@@ -25,17 +26,19 @@ public class SesEmailSender implements EmailSender {
 
     private final SesV2Client client;
     private final NotificationProperties properties;
+    private final Supplier<String> supportEmail;
 
-    public SesEmailSender(SesV2Client client, NotificationProperties properties) {
+    public SesEmailSender(SesV2Client client, NotificationProperties properties, Supplier<String> supportEmail) {
         this.client = client;
         this.properties = properties;
+        this.supportEmail = supportEmail;
     }
 
     @Override
     public void send(EmailMessage message) {
         SendEmailRequest request = SendEmailRequest.builder()
                 .fromEmailAddress(address(properties.mail().fromName(), properties.mail().fromAddress()))
-                .replyToAddresses(properties.supportEmail())
+                .replyToAddresses(supportEmail.get())
                 .destination(Destination.builder().toAddresses(recipient(message)).build())
                 .content(EmailContent.builder().simple(Message.builder()
                         .subject(text(message.subject()))

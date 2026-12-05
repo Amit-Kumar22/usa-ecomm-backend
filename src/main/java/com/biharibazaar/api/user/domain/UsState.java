@@ -1,5 +1,6 @@
 package com.biharibazaar.api.user.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,6 +16,7 @@ import org.hibernate.type.SqlTypes;
  * Read-only lookup of USPS state, district, territory and military codes, seeded by Flyway.
  */
 @Getter
+@AuditTrail
 @Entity
 @Immutable
 @Table(name = "us_states")

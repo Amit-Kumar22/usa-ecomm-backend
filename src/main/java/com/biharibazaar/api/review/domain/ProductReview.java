@@ -1,5 +1,6 @@
 package com.biharibazaar.api.review.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +18,7 @@ import java.util.Objects;
  * A verified buyer's review of a product. Every change by its author sends it back to moderation.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "product_reviews")
 public class ProductReview extends BaseEntity {

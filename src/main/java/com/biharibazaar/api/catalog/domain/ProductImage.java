@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.media.domain.MediaAsset;
 import jakarta.persistence.Column;
@@ -17,6 +18,7 @@ import java.util.Objects;
  * An image of a product, optionally specific to one variant.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "product_images")
 public class ProductImage extends BaseEntity {

@@ -6,6 +6,7 @@ import com.biharibazaar.api.shipping.dto.BookShipmentRequest;
 import com.biharibazaar.api.shipping.dto.PackRequest;
 import com.biharibazaar.api.shipping.dto.PriorNoticeRequest;
 import com.biharibazaar.api.shipping.dto.ScanRequest;
+import com.biharibazaar.api.shipping.dto.ShippingCostRequest;
 import com.biharibazaar.api.shipping.dto.TrackingUpdateRequest;
 import com.biharibazaar.api.shipping.dto.WarehouseOrderResponse;
 import com.biharibazaar.api.shipping.dto.WarehouseOrderSummary;
@@ -47,4 +48,9 @@ public interface FulfilmentService {
      * update does nothing.
      */
     WarehouseOrderResponse track(String staffId, String shipmentPublicId, TrackingUpdateRequest request);
+
+    /**
+     * Records what the courier billed us, for the shipping cost report.
+     */
+    WarehouseOrderResponse recordShippingCost(String shipmentPublicId, ShippingCostRequest request);
 }

@@ -29,7 +29,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Admin: issue reports", description = "SUPPORT can read. Decisions need ADMIN or SUPER_ADMIN and are final.")
+@Tag(name = "Admin: issue reports", description = "ADMIN, SUPER_ADMIN and SUPPORT can read and decide. Decisions are "
+        + "final; refunds are limited to what is still refundable on the order.")
 @RestController
 @RequestMapping(ApiPaths.ADMIN + "/issues")
 @PreAuthorize(Role.HAS_ADMIN)
@@ -85,6 +86,7 @@ public class AdminIssueController {
             @ApiResponse(responseCode = "422", description = "REFUND_LIMIT_EXCEEDED")
     })
     @PostMapping("/{issueId}/refund")
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
     public AdminIssueResponse refund(@PathVariable String issueId, @Valid @RequestBody IssueRefundRequest request) {
         return service.refund(CurrentUser.publicId(), issueId, request);
     }
@@ -98,6 +100,7 @@ public class AdminIssueController {
                     + "SHIPMENT_STATE_CONFLICT (another parcel is still in the warehouse)")
     })
     @PostMapping("/{issueId}/reship")
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
     public AdminIssueResponse reship(@PathVariable String issueId, @Valid @RequestBody IssueDecisionRequest request) {
         return service.reship(CurrentUser.publicId(), issueId, request.note());
     }
@@ -109,6 +112,7 @@ public class AdminIssueController {
             @ApiResponse(responseCode = "409", description = "ISSUE_ALREADY_DECIDED")
     })
     @PostMapping("/{issueId}/reject")
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
     public AdminIssueResponse reject(@PathVariable String issueId, @Valid @RequestBody IssueDecisionRequest request) {
         return service.reject(CurrentUser.publicId(), issueId, request.note());
     }

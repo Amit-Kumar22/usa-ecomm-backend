@@ -11,6 +11,7 @@ import com.biharibazaar.api.shipping.dto.BookShipmentRequest;
 import com.biharibazaar.api.shipping.dto.PackRequest;
 import com.biharibazaar.api.shipping.dto.PriorNoticeRequest;
 import com.biharibazaar.api.shipping.dto.ScanRequest;
+import com.biharibazaar.api.shipping.dto.ShippingCostRequest;
 import com.biharibazaar.api.shipping.dto.TrackingUpdateRequest;
 import com.biharibazaar.api.shipping.dto.WarehouseOrderResponse;
 import com.biharibazaar.api.shipping.dto.WarehouseOrderSummary;
@@ -158,6 +159,20 @@ public class WarehouseOrderController {
     @PostMapping("/orders/{orderId}/ship")
     public WarehouseOrderResponse ship(@PathVariable String orderId) {
         return service.handOver(CurrentUser.publicId(), orderId);
+    }
+
+    @Operation(summary = "Record the courier's bill", description = "What the courier charged us for this parcel, in USD "
+            + "or INR, for the shipping cost report. Can be corrected later.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Saved"),
+            @ApiResponse(responseCode = "400", description = "Validation failed"),
+            @ApiResponse(responseCode = "404", description = "Not found"),
+            @ApiResponse(responseCode = "409", description = "The shipment was cancelled")
+    })
+    @PutMapping("/shipments/{shipmentId}/cost")
+    public WarehouseOrderResponse shippingCost(@PathVariable String shipmentId,
+                                               @Valid @RequestBody ShippingCostRequest request) {
+        return service.recordShippingCost(shipmentId, request);
     }
 
     @Operation(summary = "8. Add a tracking update", description = "For MANUAL shipments. Moves the order too, unless it is a "

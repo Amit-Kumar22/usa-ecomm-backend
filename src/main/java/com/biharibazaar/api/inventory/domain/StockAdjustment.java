@@ -1,5 +1,6 @@
 package com.biharibazaar.api.inventory.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.error.BusinessRuleException;
 import jakarta.persistence.Column;
@@ -22,6 +23,7 @@ import java.util.Objects;
  * threshold wait for an ADMIN who did not request them.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "stock_adjustments")
 public class StockAdjustment extends BaseEntity {

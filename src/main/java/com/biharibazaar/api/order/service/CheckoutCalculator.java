@@ -19,11 +19,17 @@ import com.biharibazaar.api.pricing.service.PriceBreakdown;
 import com.biharibazaar.api.pricing.service.PricingLine;
 import com.biharibazaar.api.pricing.service.PricingRequest;
 import com.biharibazaar.api.pricing.service.PricingService;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.shipping.domain.ServiceLevel;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.shipping.service.Parcel;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.shipping.service.ParcelCalculator;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.shipping.service.ShippingQuote;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.shipping.service.ShippingQuoteRequest;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import com.biharibazaar.api.shipping.service.ShippingRateProvider;
 import com.biharibazaar.api.user.domain.Address;
 import com.biharibazaar.api.user.domain.UsState;
@@ -56,6 +62,7 @@ public class CheckoutCalculator {
     private final ShippingRateProvider shippingRateProvider;
     private final PricingService pricingService;
     private final OrderProperties properties;
+    private final StoreSettingsProvider storeSettings;
 
     /**
      * @param placingOrder locks the coupon, if any, until the transaction ends
@@ -71,7 +78,7 @@ public class CheckoutCalculator {
 
         Money goods = lines.stream().map(line -> line.variant().price().times(line.quantity()))
                 .reduce(Money.zero(Currencies.SELLING), Money::plus);
-        Money minimum = Money.ofMajor(properties.minOrderValue(), Currencies.SELLING);
+        Money minimum = storeSettings.current().minOrderValue();
         if (goods.isLessThan(minimum)) {
             throw new BusinessRuleException(ErrorCode.MIN_ORDER_VALUE_NOT_MET, "The minimum order value is " + minimum + ".");
         }

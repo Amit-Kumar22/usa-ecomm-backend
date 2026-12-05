@@ -1,5 +1,6 @@
 package com.biharibazaar.api.shipping.service;
 
+import com.biharibazaar.api.common.money.Money;
 import com.biharibazaar.api.common.error.BusinessRuleException;
 import com.biharibazaar.api.common.error.ConflictException;
 import com.biharibazaar.api.common.error.ErrorCode;
@@ -33,6 +34,7 @@ import com.biharibazaar.api.shipping.dto.BookShipmentRequest;
 import com.biharibazaar.api.shipping.dto.PackRequest;
 import com.biharibazaar.api.shipping.dto.PriorNoticeRequest;
 import com.biharibazaar.api.shipping.dto.ScanRequest;
+import com.biharibazaar.api.shipping.dto.ShippingCostRequest;
 import com.biharibazaar.api.shipping.dto.TrackingUpdateRequest;
 import com.biharibazaar.api.shipping.dto.WarehouseOrderResponse;
 import com.biharibazaar.api.shipping.dto.WarehouseOrderSummary;
@@ -255,6 +257,19 @@ public class FulfilmentServiceImpl implements FulfilmentService {
             }
             outbox.publish(order.getPublicId(),
                     new OrderShippedEvent(order.getPublicId(), order.getOrderNumber(), shipment.getPublicId()));
+        });
+    }
+
+    @Override
+    public WarehouseOrderResponse recordShippingCost(String shipmentPublicId, ShippingCostRequest request) {
+        return transactions.execute(() -> {
+            CustomerOrder order = shipmentRepository.findOrderId(shipmentPublicId)
+                    .flatMap(orderRepository::findByIdForUpdate)
+                    .orElseThrow(() -> NotFoundException.of("Shipment", shipmentPublicId));
+            Shipment shipment = shipmentRepository.findByPublicId(shipmentPublicId).orElseThrow();
+            shipment.recordShippingCost(Money.ofMajor(request.amount(), request.currency()));
+            log.info("Shipping cost recorded for shipment {}", shipmentPublicId);
+            return views.order(order);
         });
     }
 

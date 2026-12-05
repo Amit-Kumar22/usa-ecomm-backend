@@ -1,5 +1,6 @@
 package com.biharibazaar.api.shipping.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -20,6 +21,7 @@ import java.util.TreeSet;
  * A group of US states that share one rate table. A state belongs to at most one zone.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "shipping_zones")
 public class ShippingZone extends BaseEntity {

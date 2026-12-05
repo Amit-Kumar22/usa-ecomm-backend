@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.media.domain.MediaAsset;
 import jakarta.persistence.Column;
@@ -21,6 +22,7 @@ import java.util.Objects;
  * A scheduled home-screen banner linking to a product, category, collection or URL.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "banners")
 public class Banner extends BaseEntity {

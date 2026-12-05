@@ -4,7 +4,9 @@ import com.biharibazaar.api.notification.NotificationService.Recipient;
 import com.biharibazaar.api.notification.config.NotificationProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import org.thymeleaf.ITemplateEngine;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import org.thymeleaf.context.Context;
 
 import java.time.Clock;
@@ -23,6 +25,7 @@ public class EmailRenderer {
     private final ITemplateEngine templateEngine;
     private final NotificationProperties properties;
     private final Clock clock;
+    private final StoreSettingsProvider storeSettings;
 
     /**
      * @param footer the unsubscribe link and postal address of a marketing email; null otherwise
@@ -31,7 +34,7 @@ public class EmailRenderer {
         Context context = new Context(Locale.US);
         context.setVariable("brandName", properties.brandName());
         context.setVariable("brand", properties.brand());
-        context.setVariable("supportEmail", properties.supportEmail());
+        context.setVariable("supportEmail", storeSettings.current().supportEmail());
         context.setVariable("storefrontUrl", properties.storefrontUrl());
         context.setVariable("name", recipient.name());
         context.setVariable("year", Year.now(clock.withZone(ZoneOffset.UTC)).getValue());

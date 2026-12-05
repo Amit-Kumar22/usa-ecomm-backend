@@ -1,5 +1,6 @@
 package com.biharibazaar.api.user.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.security.Role;
 import jakarta.persistence.CollectionTable;
@@ -28,6 +29,7 @@ import java.util.Set;
  * A customer or staff account. Email is the login identifier and is always stored lower-cased.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "users")
 public class User extends BaseEntity {

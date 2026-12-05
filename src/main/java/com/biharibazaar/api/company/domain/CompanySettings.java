@@ -1,5 +1,6 @@
 package com.biharibazaar.api.company.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.company.dto.CompanySettingsRequest;
 import jakarta.persistence.Column;
@@ -16,6 +17,7 @@ import java.util.List;
  * The exporter's details, printed on invoices and customs documents. There is at most one row.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "company_settings")
 public class CompanySettings extends BaseEntity {

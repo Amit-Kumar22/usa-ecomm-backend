@@ -1,7 +1,6 @@
 package com.biharibazaar.api.inventory.service;
 
 import com.biharibazaar.api.common.error.ConflictException;
-import com.biharibazaar.api.inventory.config.InventoryProperties;
 import com.biharibazaar.api.inventory.domain.InventoryReservation;
 import com.biharibazaar.api.inventory.domain.MovementType;
 import com.biharibazaar.api.inventory.domain.ReferenceType;
@@ -10,6 +9,7 @@ import com.biharibazaar.api.inventory.domain.StockBatch;
 import com.biharibazaar.api.inventory.repository.InventoryReservationRepository;
 import com.biharibazaar.api.inventory.repository.StockBatchRepository;
 import com.biharibazaar.api.inventory.service.allocation.FefoAllocator;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
@@ -50,19 +50,19 @@ public class InventoryReservationServiceImpl implements InventoryReservationServ
     private final InventoryReservationRepository reservationRepository;
     private final StockLedger ledger;
     private final SellabilityPolicy sellabilityPolicy;
-    private final InventoryProperties properties;
+    private final StoreSettingsProvider storeSettings;
     private final Clock clock;
     private final TransactionTemplate transactions;
 
     public InventoryReservationServiceImpl(StockBatchRepository batchRepository,
                                            InventoryReservationRepository reservationRepository, StockLedger ledger,
-                                           SellabilityPolicy sellabilityPolicy, InventoryProperties properties,
+                                           SellabilityPolicy sellabilityPolicy, StoreSettingsProvider storeSettings,
                                            Clock clock, PlatformTransactionManager transactionManager) {
         this.batchRepository = batchRepository;
         this.reservationRepository = reservationRepository;
         this.ledger = ledger;
         this.sellabilityPolicy = sellabilityPolicy;
-        this.properties = properties;
+        this.storeSettings = storeSettings;
         this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -152,7 +152,7 @@ public class InventoryReservationServiceImpl implements InventoryReservationServ
         Map<Long, Integer> quantities = new TreeMap<>();
         lines.forEach(line -> quantities.merge(line.variantId(), line.quantity(), Integer::sum));
 
-        Instant expiresAt = Instant.now(clock).plus(properties.reservationTtl());
+        Instant expiresAt = Instant.now(clock).plus(storeSettings.current().reservationTtl());
         List<InventoryReservation> created = new ArrayList<>();
         for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
             Long variantId = entry.getKey();

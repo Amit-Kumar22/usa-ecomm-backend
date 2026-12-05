@@ -1,5 +1,6 @@
 package com.biharibazaar.api.pricing.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import com.biharibazaar.api.common.money.Money;
 import jakarta.persistence.AttributeOverride;
@@ -16,6 +17,7 @@ import java.util.Objects;
  * admin sets the fee.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "customs_fee_settings")
 public class CustomsFeeSetting extends BaseEntity {

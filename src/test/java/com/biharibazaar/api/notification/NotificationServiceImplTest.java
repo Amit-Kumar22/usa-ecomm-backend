@@ -9,6 +9,7 @@ import com.biharibazaar.api.notification.service.Message;
 import com.biharibazaar.api.notification.service.NotificationLinks;
 import com.biharibazaar.api.notification.service.NotificationQueue;
 import com.biharibazaar.api.notification.service.NotificationServiceImpl;
+import com.biharibazaar.api.settings.service.StoreSettingsProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -27,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class NotificationServiceImplTest {
 
@@ -50,7 +52,10 @@ class NotificationServiceImplTest {
         engine.setTemplateResolver(resolver);
         NotificationProperties properties = NotificationTestProperties.create("https://api.example.com");
         NotificationLinks links = new NotificationLinks(properties);
-        renderer = new EmailRenderer(engine, properties, Clock.fixed(NOW, ZoneOffset.UTC));
+        StoreSettingsProvider storeSettings = mock(StoreSettingsProvider.class);
+        when(storeSettings.current()).thenReturn(new StoreSettingsProvider.Effective(false, null, null, null,
+                "support@example.com", null, null));
+        renderer = new EmailRenderer(engine, properties, Clock.fixed(NOW, ZoneOffset.UTC), storeSettings);
         service = new NotificationServiceImpl(queue, links, properties);
     }
 

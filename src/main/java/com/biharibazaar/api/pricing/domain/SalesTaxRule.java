@@ -1,5 +1,6 @@
 package com.biharibazaar.api.pricing.domain;
 
+import com.biharibazaar.api.audit.AuditTrail;
 import com.biharibazaar.api.common.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import java.util.Objects;
  * business is registered to collect sales tax.
  */
 @Getter
+@AuditTrail
 @Entity
 @Table(name = "sales_tax_rules")
 public class SalesTaxRule extends BaseEntity {

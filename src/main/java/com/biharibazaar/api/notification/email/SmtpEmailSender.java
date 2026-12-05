@@ -9,6 +9,7 @@ import org.springframework.mail.MailParseException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 
+import java.util.function.Supplier;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 
@@ -20,10 +21,12 @@ public class SmtpEmailSender implements EmailSender {
 
     private final JavaMailSender mailSender;
     private final NotificationProperties properties;
+    private final Supplier<String> supportEmail;
 
-    public SmtpEmailSender(JavaMailSender mailSender, NotificationProperties properties) {
+    public SmtpEmailSender(JavaMailSender mailSender, NotificationProperties properties, Supplier<String> supportEmail) {
         this.mailSender = mailSender;
         this.properties = properties;
+        this.supportEmail = supportEmail;
     }
 
     @Override
@@ -33,7 +36,7 @@ public class SmtpEmailSender implements EmailSender {
             mime = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mime, false, StandardCharsets.UTF_8.name());
             helper.setFrom(properties.mail().fromAddress(), properties.mail().fromName());
-            helper.setReplyTo(properties.supportEmail());
+            helper.setReplyTo(supportEmail.get());
             if (message.toName() == null || message.toName().isBlank()) {
                 helper.setTo(message.toAddress());
             } else {
