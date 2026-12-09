@@ -69,6 +69,7 @@ mvn test              # unit tests only, no Docker needed
 | `JWT_SECRET` | yes | local, prod | HS256 signing key for access tokens, ≥ 32 chars (`openssl rand -base64 48`) |
 | `TOKEN_HASH_SECRET` | yes | local, prod | HMAC key for stored refresh tokens, OTPs and reset links, ≥ 32 chars, different from `JWT_SECRET` |
 | `JWT_ISSUER` | no | all | `iss` claim. Default `biharibazaar-api` |
+| `JWT_ACCESS_TOKEN_TTL` | no | all | Access token lifetime, e.g. `15m`, `12h`, `2d`. Default `2d` |
 | `GOOGLE_CLIENT_IDS` | no | all | Comma-separated Google OAuth client ids (web, Android). Empty disables Google sign-in |
 | `ADMIN_EMAIL` | first start | all | Bootstrap SUPER_ADMIN email, created once if it does not exist |
 | `ADMIN_PASSWORD` | first start | all | Bootstrap SUPER_ADMIN password. Must meet the password policy, or startup fails |
@@ -131,13 +132,13 @@ mvn test              # unit tests only, no Docker needed
 
 | Item | Behaviour |
 |---|---|
-| Access token | HS256 JWT, 15 minutes. Claims: `sub` = user publicId, `roles`, `token_use=access`. Send as `Authorization: Bearer`. |
+| Access token | HS256 JWT, 2 days by default (`JWT_ACCESS_TOKEN_TTL`). Claims: `sub` = user publicId, `roles`, `token_use=access`. Send as `Authorization: Bearer`. |
 | Refresh token | Opaque, 30 days, single use. Rotated on every `/auth/refresh`. Stored only as an HMAC. Replaying a rotated token revokes the whole sign-in family (`REFRESH_TOKEN_REUSED`). |
 | Email OTP | 6 digits, 10 minutes, 5 attempts. 60 s cool-down between sends and at most 5 sends per hour (429 + `Retry-After`). |
 | Lockout | 5 wrong passwords → `423 ACCOUNT_LOCKED` for 15 minutes (`Retry-After`). |
 | Password policy | 10–64 characters with upper case, lower case, a digit and a symbol. BCrypt strength 12. |
 | Rate limits | Per client IP (Bucket4j, in-memory), configured under `app.rate-limit.rules`. Login is limited to 10/min, register to 5/10 min, OTP to 10/10 min, password reset to 5/15 min, refresh to 30/min and public endpoints to 120/min. |
-| Session revocation | Blocking a user, changing their roles, a password change/reset or account deletion revokes refresh tokens immediately. Access tokens already issued expire within 15 minutes. |
+| Session revocation | Blocking a user, changing their roles, a password change/reset or account deletion revokes refresh tokens immediately. Access tokens already issued keep working until they expire (2 days by default, `JWT_ACCESS_TOKEN_TTL`). |
 | Google sign-in | `POST /auth/google` with an ID token. The token is verified server-side (signature, `iss`, `aud` ∈ `GOOGLE_CLIENT_IDS`, `exp`). It links to an existing account with the same email. |
 
 Emails (OTP, welcome, password reset, password changed, staff invitation) are Thymeleaf templates in

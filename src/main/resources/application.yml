@@ -149,7 +149,7 @@ app:
     jwt:
       secret: ${JWT_SECRET}
       issuer: ${JWT_ISSUER:biharibazaar-api}
-      access-token-ttl: 15m
+      access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:2d}
     token-hash-secret: ${TOKEN_HASH_SECRET}
     refresh-token-ttl: 30d
     password-reset-ttl: 30m

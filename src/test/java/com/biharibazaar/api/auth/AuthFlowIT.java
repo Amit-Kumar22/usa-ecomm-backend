@@ -35,7 +35,7 @@ class AuthFlowIT extends AbstractIntegrationTest {
         Response verified = api.post("/api/v1/auth/verify-email", Map.of("email", email, "code", code));
         assertThat(verified.status()).as(verified.raw()).isEqualTo(200);
         assertThat(verified.json().path("tokenType").asText()).isEqualTo("Bearer");
-        assertThat(verified.json().path("expiresIn").asLong()).isEqualTo(900);
+        assertThat(verified.json().path("expiresIn").asLong()).isEqualTo(172_800);
         verify(notificationService, timeout(2000)).sendWelcome(any());
 
         Tokens session = api.login(email, PASSWORD);
