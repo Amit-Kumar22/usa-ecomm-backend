@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.mapper;
 
+import com.biharibazaar.api.catalog.domain.ApparelInfo;
 import com.biharibazaar.api.catalog.domain.Banner;
 import com.biharibazaar.api.catalog.domain.Category;
 import com.biharibazaar.api.catalog.domain.NutritionFacts;
@@ -14,6 +15,7 @@ import com.biharibazaar.api.catalog.dto.AdminImageResponse;
 import com.biharibazaar.api.catalog.dto.AdminProductResponse;
 import com.biharibazaar.api.catalog.dto.AdminProductSummaryResponse;
 import com.biharibazaar.api.catalog.dto.AdminVariantResponse;
+import com.biharibazaar.api.catalog.dto.ApparelDto;
 import com.biharibazaar.api.catalog.dto.BannerResponse;
 import com.biharibazaar.api.catalog.dto.CategoryRef;
 import com.biharibazaar.api.catalog.dto.ImageResponse;
@@ -23,6 +25,8 @@ import com.biharibazaar.api.catalog.dto.ProductDetailResponse;
 import com.biharibazaar.api.catalog.dto.ProductSummaryResponse;
 import com.biharibazaar.api.catalog.dto.RatingResponse;
 import com.biharibazaar.api.catalog.dto.VariantResponse;
+import com.biharibazaar.api.catalog.service.SizeCharts;
+import com.biharibazaar.api.catalog.service.SizeOrder;
 import com.biharibazaar.api.inventory.service.StockStatus;
 import com.biharibazaar.api.media.domain.MediaAsset;
 import com.biharibazaar.api.media.service.MediaUrlResolver;
@@ -32,8 +36,11 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -69,14 +76,14 @@ public class CatalogMapper {
         ProductVariant cheapest = cheapest(product).orElse(null);
         StockStatus status = best(variants.stream()
                 .map(v -> stock.getOrDefault(v.getId(), StockStatus.OUT_OF_STOCK)).toList());
-        return new ProductSummaryResponse(product.getPublicId(), product.getSlug(), product.getName(),
+        return new ProductSummaryResponse(product.getPublicId(), product.getSlug(), product.getProductType(), product.getName(),
                 product.getShortDescription(), primaryImageUrl(product), product.isVeg(),
                 cheapest == null ? null : MoneyResponse.of(cheapest.getPrice()),
                 cheapest == null ? null : MoneyResponse.of(cheapest.getCompareAtPrice()),
                 cheapest == null ? null : cheapest.getPublicId(),
                 cheapest == null ? null : cheapest.getName(),
                 variants.size(), status, new TreeSet<>(product.getTags()),
-                ratings.getOrDefault(product.getId(), RatingResponse.NONE));
+                ratings.getOrDefault(product.getId(), RatingResponse.NONE), sizes(variants), colours(variants));
     }
 
     /**
@@ -90,17 +97,17 @@ public class CatalogMapper {
         List<VariantResponse> variants = product.liveVariants().stream()
                 .map(v -> new VariantResponse(v.getPublicId(), v.getSku(), v.getName(), v.getNetWeightG(),
                         MoneyResponse.of(v.getPrice()), MoneyResponse.of(v.getCompareAtPrice()), v.getMaxQtyPerOrder(),
-                        null))
+                        null, v.getSize(), v.getColour(), v.getColourHex()))
                 .toList();
         Category category = product.getCategory();
-        return new ProductDetailResponse(product.getPublicId(), product.getSlug(), product.getName(),
+        return new ProductDetailResponse(product.getPublicId(), product.getSlug(), product.getProductType(), product.getName(),
                 product.getShortDescription(), product.getDescription(), product.getOriginPlace(),
                 product.getOriginStory(), product.getBrand(), product.isVeg(),
                 new CategoryRef(category.getSlug(), category.getName()), breadcrumbs,
                 new TreeSet<>(product.getTags()), Set.copyOf(product.getAllergens()), product.getIngredients(),
                 nutrition(product.getNutrition()), product.getShelfLifeDays(), product.getStorageInstructions(),
                 product.getCountryOfOrigin(), product.isFragile(), product.getSeoTitle(), product.getSeoDescription(),
-                images, variants, null, RatingResponse.NONE);
+                images, variants, null, RatingResponse.NONE, apparel(product.getApparel()));
     }
 
     public BannerResponse banner(Banner banner) {
@@ -125,19 +132,22 @@ public class CatalogMapper {
         List<AdminVariantResponse> variants = product.nonDeletedVariants().stream().map(this::adminVariant).toList();
         List<AdminImageResponse> images = product.liveImages().stream().map(this::adminImage).toList();
         return new AdminProductResponse(product.getPublicId(), product.getSlug(), product.getName(), product.getStatus(),
+                product.getProductType(),
                 product.getCategory().getPublicId(), product.getCategory().getName(), product.getShortDescription(),
                 product.getDescription(), product.getOriginPlace(), product.getOriginStory(), product.getBrand(),
                 product.isVeg(), product.getSeoTitle(), product.getSeoDescription(), product.getIngredients(),
                 nutrition(product.getNutrition()), product.getShelfLifeDays(), product.getStorageInstructions(),
                 product.getCountryOfOrigin(), product.getHsCode(), product.isFragile(), new TreeSet<>(product.getTags()),
-                Set.copyOf(product.getAllergens()), product.getPopularityScore(), product.getPublishedAt(), variants,
+                Set.copyOf(product.getAllergens()), apparel(product.getApparel()), product.getPopularityScore(),
+                product.getPublishedAt(), variants,
                 images, product.getCreatedAt(), product.getUpdatedAt());
     }
 
     public AdminProductSummaryResponse adminProductSummary(Product product) {
         ProductVariant cheapest = cheapest(product).orElse(null);
         return new AdminProductSummaryResponse(product.getPublicId(), product.getSlug(), product.getName(),
-                product.getStatus(), product.getCategory().getName(), product.nonDeletedVariants().size(),
+                product.getStatus(), product.getProductType(), product.getCategory().getName(),
+                product.nonDeletedVariants().size(),
                 cheapest == null ? null : MoneyResponse.of(cheapest.getPrice()), product.getUpdatedAt());
     }
 
@@ -145,7 +155,8 @@ public class CatalogMapper {
         return new AdminVariantResponse(v.getPublicId(), v.getSku(), v.getName(), v.getNetWeightG(), v.getShippingWeightG(),
                 v.getLengthMm(), v.getWidthMm(), v.getHeightMm(), MoneyResponse.of(v.getPrice()),
                 MoneyResponse.of(v.getCompareAtPrice()), MoneyResponse.of(v.getCostPrice()), v.getBarcode(),
-                v.getMaxQtyPerOrder(), v.getSortOrder(), v.isActive(), v.getCreatedAt(), v.getUpdatedAt());
+                v.getMaxQtyPerOrder(), v.getSortOrder(), v.isActive(), v.getSize(), v.getColour(), v.getColourHex(),
+                v.getCreatedAt(), v.getUpdatedAt());
     }
 
     public AdminImageResponse adminImage(ProductImage image) {
@@ -168,6 +179,32 @@ public class CatalogMapper {
     }
 
     // ---------------------------------------------------------------- shared
+
+    public static ApparelDto apparel(ApparelInfo a) {
+        if (a == null) {
+            return null;
+        }
+        return new ApparelDto(a.getGender(), a.getFabric(), a.getFabricComposition(), a.getWorkType(), a.getSetContents(),
+                a.getStitchType(), a.getCareInstructions(), SizeCharts.fromJson(a.getSizeChart()));
+    }
+
+    /**
+     * Distinct sizes of the given variants, smallest first.
+     */
+    public static List<String> sizes(List<ProductVariant> variants) {
+        return variants.stream().map(ProductVariant::getSize).filter(Objects::nonNull).distinct()
+                .sorted(SizeOrder.COMPARATOR).toList();
+    }
+
+    /**
+     * Distinct colours of the given variants, in variant order.
+     */
+    public static List<ProductSummaryResponse.ColourSwatch> colours(List<ProductVariant> variants) {
+        Map<String, ProductSummaryResponse.ColourSwatch> byName = new LinkedHashMap<>();
+        variants.stream().filter(v -> v.getColour() != null).forEach(v -> byName.putIfAbsent(
+                v.getColour().toLowerCase(Locale.ROOT), new ProductSummaryResponse.ColourSwatch(v.getColour(), v.getColourHex())));
+        return List.copyOf(byName.values());
+    }
 
     public static NutritionFactsDto nutrition(NutritionFacts n) {
         if (n == null) {

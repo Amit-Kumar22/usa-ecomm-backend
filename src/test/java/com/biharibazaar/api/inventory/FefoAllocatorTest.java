@@ -24,6 +24,15 @@ class FefoAllocatorTest {
     }
 
     @Test
+    void usesGoodsWithoutExpiryAfterDatedOnesOldestFirst() {
+        List<Candidate> candidates = List.of(new Candidate(7, 5, null), new Candidate(3, 5, null),
+                new Candidate(9, 2, D.plusDays(400)));
+
+        assertThat(FefoAllocator.allocate(candidates, 8)).contains(List.of(new Allocation(9, 2), new Allocation(3, 5),
+                new Allocation(7, 1)));
+    }
+
+    @Test
     void breaksExpiryTiesByBatchId() {
         List<Candidate> candidates = List.of(new Candidate(9, 5, D), new Candidate(4, 5, D));
         assertThat(FefoAllocator.allocate(candidates, 3)).contains(List.of(new Allocation(4, 3)));

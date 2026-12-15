@@ -21,6 +21,11 @@ public record IssueResponse(
 ) {
 
     @Schema(name = "IssueItem")
-    public record Item(String variantId, String sku, String productName, String variantName, int quantity) {
+    public record Item(String variantId, String sku, String productName, String variantName, int quantity,
+                       @Schema(description = "SIZE_EXCHANGE: the size wanted instead") Exchange exchange) {
+    }
+
+    @Schema(name = "IssueExchange")
+    public record Exchange(String variantId, String sku, String variantName) {
     }
 }

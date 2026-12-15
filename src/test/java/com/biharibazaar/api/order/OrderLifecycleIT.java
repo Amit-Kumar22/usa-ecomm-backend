@@ -573,6 +573,54 @@ class OrderLifecycleIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void clothesThatDoNotFitAreExchangedForAnotherSizeOfTheSameProduct() {
+        Order food = delivered();
+        assertThat(sizeExchange(food, food.variantId).status()).as("food has no sizes").isEqualTo(400);
+
+        CheckoutFixtures.Item item = shop.item("12.99", 10);
+        assertThat(api.post("/api/v1/admin/duties/rates", Map.of("hsCode", "6204", "ratePercent", "10"), admin).status())
+                .isIn(201, 409);
+        jdbc.update("UPDATE products SET product_type = 'APPAREL', veg = FALSE, hs_code = '620442', fabric = 'Silk', "
+                + "fabric_composition = '100% silk', care_instructions = 'Dry clean only' WHERE public_id = ?",
+                item.productId());
+        jdbc.update("UPDATE product_variants SET size_label = 'M', name = 'M' WHERE sku = ?", item.sku());
+        Order order = pay(order(item));
+        ship(order, 2);
+        ok(track(shipment(order), "DELIVERED", null, admin));
+
+        CatalogFixtures catalog = new CatalogFixtures(api, restTemplate, jdbc, admin);
+        String large = variant(catalog, item, "L", "12.99");
+        String dearer = variant(catalog, item, "XL", "14.99");
+        catalog.stock(item.sku() + "-L", 5, 1);
+        catalog.stock(item.sku() + "-XL", 5, 1);
+        assertThat(sizeExchange(order, null).status()).as("the size is needed").isEqualTo(400);
+        assertThat(sizeExchange(order, order.variantId).status()).as("the same size").isEqualTo(400);
+        assertThat(sizeExchange(order, dearer).status()).as("costs more").isEqualTo(400);
+        ApiClient.Response reported = sizeExchange(order, large);
+        assertThat(reported.status()).as(reported.raw()).isEqualTo(201);
+        assertThat(reported.json().path("items").get(0).path("exchange").path("sku").asText()).isEqualTo(item.sku() + "-L");
+        String issue = reported.json().path("publicId").asText();
+
+        assertThat(api.post("/api/v1/admin/issues/" + issue + "/reship", Map.of("note", "x"), admin).errorCode())
+                .isEqualTo("ISSUE_NOT_ALLOWED");
+        String missing = report(order, "MISSING_ITEM", 1, null).json().path("publicId").asText();
+        assertThat(api.post("/api/v1/admin/issues/" + missing + "/exchange", Map.of("note", "x"), admin).errorCode())
+                .isEqualTo("ISSUE_NOT_ALLOWED");
+        ok(api.post("/api/v1/admin/issues/" + issue + "/exchange", Map.of("note", "Size L is on its way"), admin));
+        assertThat(api.get("/api/v1/orders/" + order.id + "/issues", order.token).json().findValuesAsText("status"))
+                .contains("EXCHANGE_APPROVED");
+
+        Order exchange = new Order(order.token, order.id, order.number, item.sku() + "-L", large);
+        assertThat(stock(exchange, "qty_reserved")).isEqualTo(1);
+        assertThat(stock(order, "qty_reserved")).isZero();
+        JsonNode documents = ship(exchange, 1);
+        String invoice = pdf("/api/v1/warehouse/documents/" + find(documents, "COMMERCIAL_INVOICE"), admin);
+        assertThat(invoice).contains("(L)", "100% silk", "620442", "12.99");
+        assertThat(invoice.replaceAll("\\s+", "")).contains("Sizeexchangefor" + item.sku());
+        assertThat(stock(exchange, "qty_reserved")).isZero();
+    }
+
+    @Test
     void aReplacementIsPickedAndShippedWithoutChangingTheOrder() {
         Order order = delivered();
         String rejected = report(order, "MISSING_ITEM", 1, null).json().path("publicId").asText();
@@ -766,6 +814,26 @@ class OrderLifecycleIT extends AbstractIntegrationTest {
                 "items", List.of(Map.of("variantId", order.variantId, "quantity", quantity))));
         body.put("photoIds", photoIds);
         return api.post("/api/v1/orders/" + order.id + "/issues", body, order.token);
+    }
+
+    private ApiClient.Response sizeExchange(Order order, String wantedVariantId) {
+        Map<String, Object> line = new HashMap<>(Map.of("variantId", order.variantId, "quantity", 1));
+        line.put("exchangeVariantId", wantedVariantId);
+        return api.post("/api/v1/orders/" + order.id + "/issues", Map.of("type", "SIZE_EXCHANGE",
+                "description", "Too small", "items", List.of(line)), order.token);
+    }
+
+    private String variant(CatalogFixtures catalog, CheckoutFixtures.Item item, String size, String price) {
+        Map<String, Object> body = catalog.variantBody(item.sku() + "-" + size, null, price);
+        body.put("size", size);
+        ApiClient.Response created = api.post("/api/v1/admin/catalog/products/" + item.productId() + "/variants", body, admin);
+        assertThat(created.status()).as(created.raw()).isEqualTo(201);
+        for (JsonNode variant : created.json().path("variants")) {
+            if (variant.path("size").asText().equals(size)) {
+                return variant.path("publicId").asText();
+            }
+        }
+        throw new AssertionError("No variant " + size);
     }
 
     private ApiClient.Response upload(Order order, byte[] content, String token) throws Exception {

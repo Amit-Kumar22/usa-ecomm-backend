@@ -1,6 +1,7 @@
 package com.biharibazaar.api.catalog.dto;
 
 import com.biharibazaar.api.catalog.domain.Allergen;
+import com.biharibazaar.api.catalog.domain.ProductType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -33,6 +34,9 @@ public record ProductRequest(
         String hsCode,
         @Schema(example = "true") Boolean fragile,
         @Schema(example = "[\"thekua\",\"chhath\",\"sweets\"]") @Size(max = 20) Set<@NotBlank @Size(max = 40) String> tags,
-        @Schema(example = "[\"WHEAT\",\"MILK\"]") Set<Allergen> allergens
+        @Schema(example = "[\"WHEAT\",\"MILK\"]") Set<Allergen> allergens,
+        @Schema(description = "New products: FOOD when omitted. Updates: omit to keep the current type. Food fields are "
+                + "cleared for APPAREL and clothing fields for FOOD", example = "FOOD") ProductType productType,
+        @Schema(description = "APPAREL only. On update, omit to keep the current clothing details") @Valid ApparelDto apparel
 ) {
 }

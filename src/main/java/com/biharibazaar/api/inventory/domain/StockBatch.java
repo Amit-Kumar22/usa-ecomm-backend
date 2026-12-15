@@ -21,7 +21,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 /**
- * A received lot of one variant in one warehouse, with its own expiry date and cost.
+ * A received lot of one variant in one warehouse, with its own cost and, for food, its expiry date.
  *
  * <p>Quantities: {@code qtyAvailable} is good stock on hand (it includes reserved units),
  * {@code qtyReserved} is held for orders, {@code qtyDamaged} has been written off. Every change goes
@@ -56,7 +56,8 @@ public class StockBatch extends BaseEntity {
     @Column(name = "manufacturing_date", updatable = false)
     private LocalDate manufacturingDate;
 
-    @Column(name = "expiry_date", nullable = false, updatable = false)
+    /** {@code null} for goods that do not expire, such as clothing. */
+    @Column(name = "expiry_date", updatable = false)
     private LocalDate expiryDate;
 
     @Column(name = "qty_received", nullable = false, updatable = false)
@@ -105,7 +106,7 @@ public class StockBatch extends BaseEntity {
         this.poItemId = receipt.poItemId();
         this.batchNo = Objects.requireNonNull(receipt.batchNo());
         this.manufacturingDate = receipt.manufacturingDate();
-        this.expiryDate = Objects.requireNonNull(receipt.expiryDate());
+        this.expiryDate = receipt.expiryDate();
         this.qtyReceived = receipt.quantity();
         this.qtyAvailable = receipt.quantity();
         this.unitCostMinor = receipt.unitCostMinor();
@@ -121,11 +122,12 @@ public class StockBatch extends BaseEntity {
     }
 
     /**
-     * Sellable on the storefront: QC passed, not marked expired, and expiring on or after {@code cutoff}
-     * (today + delivery transit + minimum remaining shelf life).
+     * Sellable on the storefront: QC passed, not marked expired, and either without an expiry date or
+     * expiring on or after {@code cutoff} (today + delivery transit + minimum remaining shelf life).
      */
     public boolean isSellable(LocalDate cutoff) {
-        return status == BatchStatus.ACTIVE && qcStatus == QcStatus.PASSED && !expiryDate.isBefore(cutoff)
+        return status == BatchStatus.ACTIVE && qcStatus == QcStatus.PASSED
+                && (expiryDate == null || !expiryDate.isBefore(cutoff))
                 && warehouse.isActive();
     }
 

@@ -105,6 +105,22 @@ public class AdminIssueController {
         return service.reship(CurrentUser.publicId(), issueId, request.note());
     }
 
+    @Operation(summary = "Approve a size exchange", description = "SIZE_EXCHANGE reports only. Holds stock for the sizes "
+            + "the customer asked for; the order appears in the warehouse list again and the new parcel goes through the "
+            + "same steps. Its customs value is that of the original item. Say in the note how the first item comes back, "
+            + "if at all.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Approved"),
+            @ApiResponse(responseCode = "404", description = "Report not found"),
+            @ApiResponse(responseCode = "409", description = "ISSUE_ALREADY_DECIDED, ISSUE_NOT_ALLOWED (not a size exchange, "
+                    + "or the size is no longer sold), INSUFFICIENT_STOCK, or SHIPMENT_STATE_CONFLICT")
+    })
+    @PostMapping("/{issueId}/exchange")
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
+    public AdminIssueResponse exchange(@PathVariable String issueId, @Valid @RequestBody IssueDecisionRequest request) {
+        return service.exchange(CurrentUser.publicId(), issueId, request.note());
+    }
+
     @Operation(summary = "Reject a report", description = "The customer sees the note and can report the items again in time.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Rejected"),

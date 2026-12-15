@@ -92,7 +92,8 @@ public class StorefrontCatalog {
                 mapper.variantImageUrl(variant), variant.getPrice(), variant.getCompareAtPrice(),
                 variant.getNetWeightG(), variant.getShippingWeightG(), variant.getLengthMm(), variant.getWidthMm(), variant.getHeightMm(),
                 product.getHsCode(), product.getCountryOfOrigin(), variant.getMaxQtyPerOrder(), categoryIds,
-                variant.isLive() && isVisible(product));
+                variant.isLive() && isVisible(product),
+                product.getApparel() == null ? null : product.getApparel().getFabricComposition(), product.isApparel());
     }
 
     private static boolean isVisible(Product product) {

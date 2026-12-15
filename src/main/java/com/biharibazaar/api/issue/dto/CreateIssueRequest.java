@@ -25,7 +25,10 @@ public record CreateIssueRequest(
     @Schema(name = "IssueItemRequest")
     public record Item(
             @Schema(description = "variantId from the order") @NotBlank @Size(max = 36) String variantId,
-            @Schema(description = "Units affected", example = "1") @NotNull @Min(1) @Max(1000) Integer quantity
+            @Schema(description = "Units affected", example = "1") @NotNull @Min(1) @Max(1000) Integer quantity,
+            @Schema(description = "SIZE_EXCHANGE only, and required there: variantId of the size wanted instead. It must be "
+                    + "another live size of the same clothing product, costing no more than was paid")
+            @Size(max = 36) String exchangeVariantId
     ) {
     }
 }

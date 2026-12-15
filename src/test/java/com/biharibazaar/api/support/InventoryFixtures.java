@@ -68,7 +68,7 @@ public class InventoryFixtures {
         line.put("quantity", quantity);
         line.put("batchNo", batchNo);
         line.put("manufacturingDate", today().minusDays(2).toString());
-        line.put("expiryDate", expiry.toString());
+        line.put("expiryDate", expiry == null ? null : expiry.toString());
         return api.post("/api/v1/warehouse/goods-receipts", Map.of("purchaseOrderId",
                 purchaseOrder.path("publicId").asText(), "lines", List.of(line)), token);
     }

@@ -1,5 +1,11 @@
 package com.biharibazaar.api.issue.service;
 
+import com.biharibazaar.api.shipping.domain.ShipmentItem;
+import com.biharibazaar.api.shipping.domain.Shipment;
+import com.biharibazaar.api.common.error.ErrorCode;
+import com.biharibazaar.api.common.error.ConflictException;
+import com.biharibazaar.api.catalog.service.StorefrontVariant;
+import com.biharibazaar.api.catalog.service.StorefrontCatalog;
 import com.biharibazaar.api.common.error.NotFoundException;
 import com.biharibazaar.api.common.money.Money;
 import com.biharibazaar.api.common.outbox.OutboxPublisher;
@@ -54,6 +60,7 @@ public class AdminIssueServiceImpl implements AdminIssueService {
     private final CustomerOrderRepository orderRepository;
     private final OrderPayments payments;
     private final ReshipmentService reshipments;
+    private final StorefrontCatalog catalog;
     private final PrivateFileStore files;
     private final IssueViews views;
     private final OutboxPublisher outbox;
@@ -108,6 +115,24 @@ public class AdminIssueServiceImpl implements AdminIssueService {
             Map<OrderItem, Integer> quantities = new LinkedHashMap<>();
             issue.getItems().forEach(item -> quantities.put(item.getOrderItem(), item.getQuantity()));
             issue.approveReship(reshipments.create(order, quantities), staffId, note.strip(), Instant.now(clock));
+        });
+    }
+
+    @Override
+    @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
+    public AdminIssueResponse exchange(String staffId, String issuePublicId, String note) {
+        return decide(issuePublicId, (order, issue) -> {
+            issue.requireExchange();
+            List<Shipment.ReshipLine> lines = issue.getItems().stream().map(item -> {
+                StorefrontVariant wanted = catalog.variantByPublicId(item.getExchangeVariantPublicId())
+                        .filter(StorefrontVariant::purchasable)
+                        .orElseThrow(() -> new ConflictException(ErrorCode.ISSUE_NOT_ALLOWED, "Size "
+                                + item.getExchangeVariantName() + " (" + item.getExchangeSku() + ") is no longer sold. "
+                                + "Refund or reject the report instead."));
+                return new Shipment.ReshipLine(item.getOrderItem(), item.getQuantity(), new ShipmentItem.Exchange(
+                        wanted.id(), wanted.sku(), wanted.variantName(), wanted.netWeightG()));
+            }).toList();
+            issue.approveExchange(reshipments.create(order, lines), staffId, note.strip(), Instant.now(clock));
         });
     }
 

@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -77,9 +78,10 @@ public class PdfDocuments {
     public byte[] commercialInvoice(CustomerOrder order, Shipment shipment, CompanySettings exporter, String number,
                                     Instant issuedAt) {
         boolean original = shipment.getKind() == ShipmentKind.ORIGINAL;
-        List<CustomsLine> lines = shipment.getItems().stream()
-                .flatMap(item -> CustomsLine.of(order, item.getOrderItem(), item.getQuantity()).stream()).toList();
-        Money goods = lines.stream().map(CustomsLine::total).reduce(order.money(0), Money::plus);
+        List<Map.Entry<ShipmentItem, CustomsLine>> lines = shipment.getItems().stream()
+                .flatMap(item -> CustomsLine.of(order, item.getOrderItem(), item.getQuantity()).stream()
+                        .map(line -> Map.entry(item, line))).toList();
+        Money goods = lines.stream().map(entry -> entry.getValue().total()).reduce(order.money(0), Money::plus);
         return render("Commercial Invoice", document -> {
             document.add(parties(exporter, order, "Exporter", "Consignee"));
             document.add(facts("Invoice number", number, "Invoice date", date(issuedAt),
@@ -90,9 +92,11 @@ public class PdfDocuments {
                     "Air waybill", orDash(shipment.getTrackingNumber()), "FDA Prior Notice", orDash(shipment.getPriorNoticeNumber())));
             PdfPTable items = table(new float[]{3.8f, 1.5f, 1.1f, 0.8f, 1.5f, 1.3f, 1.5f}, "Description of goods", "HS code",
                     "Origin", "Qty", "Net weight", "Unit value", "Total value");
-            for (CustomsLine line : lines) {
-                row(items, 3, name(line.item()), line.item().getHsCode(), line.item().getCountryOfOrigin(),
-                        Integer.toString(line.quantity()), kg(line.item().getNetWeightG() * line.quantity()),
+            for (Map.Entry<ShipmentItem, CustomsLine> entry : lines) {
+                ShipmentItem shipped = entry.getKey();
+                CustomsLine line = entry.getValue();
+                row(items, 3, customsDescription(shipped), line.item().getHsCode(), line.item().getCountryOfOrigin(),
+                        Integer.toString(line.quantity()), kg(shipped.netWeightG() * line.quantity()),
                         amount(line.unitValue()), amount(line.total()));
             }
             document.add(items);
@@ -121,8 +125,8 @@ public class PdfDocuments {
             PdfPTable items = table(new float[]{4.2f, 2f, 1.6f, 0.8f, 1.6f}, "Description of goods", "SKU", "HS code", "Qty",
                     "Net weight");
             for (ShipmentItem item : shipment.getItems()) {
-                row(items, 3, name(item.getOrderItem()), item.getOrderItem().getSku(), item.getOrderItem().getHsCode(),
-                        Integer.toString(item.getQuantity()), kg(item.getOrderItem().getNetWeightG() * item.getQuantity()));
+                row(items, 3, name(item), item.sku(), item.getOrderItem().getHsCode(),
+                        Integer.toString(item.getQuantity()), kg(item.netWeightG() * item.getQuantity()));
             }
             document.add(items);
             document.add(weights(shipment));
@@ -233,6 +237,19 @@ public class PdfDocuments {
 
     private static String name(OrderItem item) {
         return item.getProductName() + " (" + item.getVariantName() + ")";
+    }
+
+    private static String name(ShipmentItem item) {
+        return item.getOrderItem().getProductName() + " (" + item.variantName() + ")";
+    }
+
+    /**
+     * Customs needs what the goods are made of for clothing, and notes a size exchange.
+     */
+    private static String customsDescription(ShipmentItem item) {
+        String material = item.getOrderItem().getMaterial();
+        String description = material == null ? name(item) : name(item) + ", " + material;
+        return item.isExchange() ? description + ". Size exchange for " + item.getOrderItem().getSku() : description;
     }
 
     private static String labelled(String label, String value) {

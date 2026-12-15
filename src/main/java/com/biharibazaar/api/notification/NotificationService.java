@@ -100,7 +100,7 @@ public interface NotificationService {
     }
 
     /**
-     * @param status        REFUND_APPROVED, RESHIP_APPROVED or REJECTED
+     * @param status        REFUND_APPROVED, RESHIP_APPROVED, EXCHANGE_APPROVED or REJECTED
      * @param resolution    our answer as shown to the customer
      */
     record IssueUpdate(String issueId, String status, String resolution) {

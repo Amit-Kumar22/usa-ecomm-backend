@@ -1,7 +1,8 @@
 # Bihari Bazaar API
 
 Backend for a cross-border D2C store selling authentic Bihari food products (Thekua, Sattu,
-Makhana, Tilkut, pickles, …) to retail customers in the USA. Inventory sits in our origin warehouse
+Makhana, Tilkut, pickles, …) and Indian clothing (lehenga, chunari, kurta, saree, …) to retail customers
+in the USA. Inventory sits in our origin warehouse
 in Bihar, and every order ships internationally from there to the customer's US address.
 
 Spring Boot 3.5 · Java 21 · MySQL 8 · Flyway · Spring Security (JWT) · springdoc-openapi.
@@ -149,22 +150,25 @@ executor. Locally they land in Mailpit at http://localhost:8025.
 
 | Item | Behaviour |
 |---|---|
-| Products | DRAFT → ACTIVE → ARCHIVED. ACTIVE requires an active category, ≥ 1 active variant, ≥ 1 image, short description, ingredients, a complete FDA Nutrition Facts panel, shelf life and an HS code (`422 PRODUCT_NOT_PUBLISHABLE` lists what is missing). |
+| Products | DRAFT → ACTIVE → ARCHIVED. ACTIVE requires an active category, ≥ 1 active variant, ≥ 1 image, short description and an HS code. Food also needs ingredients, a complete FDA Nutrition Facts panel and shelf life (`422 PRODUCT_NOT_PUBLISHABLE` lists what is missing). |
+| Clothing | `productType: APPAREL` (FOOD when omitted). The `apparel` object holds gender, fabric, fibre content, work, set contents, stitch type, care instructions and a size chart (columns × sizes, IN or CM). Publishing needs fibre content, care instructions, a non-food HS code and a size on every active variant. Food fields (veg, ingredients, nutrition, allergens, shelf life) are cleared for clothing. On update, leaving out `productType` or `apparel` keeps the current value. |
+| Sizes & colours | Clothing variants have a `size` (required; `2xl` is stored as `XXL`, `free size` as `Free Size`) and optional `colour` and `colourHex` swatch. A size + colour pair is unique within a product. The variant name defaults to `M / Maroon`. Food variants may not have a size or colour. |
 | Money | Selling price and compare-at price are in USD; cost price is in INR and appears only in admin responses. |
 | Slugs | Generated from the name with ICU transliteration (`ठेकुआ` → `thekua`), unique with `-2`, `-3` suffixes. They stay stable on rename unless changed explicitly. |
-| Search | `ProductSearchService` interface. The MySQL implementation uses a FULLTEXT index (boolean mode, prefix terms) on name, descriptions and tags. Filters: category (including sub-categories), price range, tags, veg, in stock and collection. Sorts: relevance, popular, newest, price_asc, price_desc and featured. |
+| Search | `ProductSearchService` interface. The MySQL implementation uses a FULLTEXT index (boolean mode, prefix terms) on name, descriptions and tags. Filters: category (including sub-categories), price range, tags, veg, in stock, collection, `type` (food or apparel), `sizes`, `colours`, `fabrics` and `gender`. Lists show each product's sizes (smallest first) and colour swatches. `GET /public/catalog/filters` returns the sizes, colours and fabrics of matching products with counts. Sorts: relevance, popular, newest, price_asc, price_desc and featured. |
 | Stock status | `StockAvailabilityService` returns `IN_STOCK`, `LOW_STOCK` or `OUT_OF_STOCK` computed from sellable batches (see Inventory). |
 | Media | `MediaStorageService` with local-disk and S3-compatible implementations. Images can be uploaded via multipart, or via a pre-signed PUT followed by `/complete`. Only JPEG, PNG and WebP are accepted, checked by file signature, up to 5 MB. URLs are built from `STORAGE_PUBLIC_BASE_URL` at read time. |
 | Caching | Caffeine. The category tree is cached for 1 h, product detail and related products for 30 min, and the home feed for 2 min. All are cleared after any admin catalog change commits. Product detail stock status is computed per request. |
-| CSV | `GET /admin/catalog/products/export` and `POST /admin/catalog/products/import?dryRun=`. One row per variant. The import is all-or-nothing and returns a per-row error report. Products are matched by slug and variants by SKU. Spreadsheet formulas are neutralised on export. |
+| CSV | `GET /admin/catalog/products/export` and `POST /admin/catalog/products/import?dryRun=`. One row per variant. The import is all-or-nothing and returns a per-row error report. Products are matched by slug and variants by SKU. Spreadsheet formulas are neutralised on export. The columns are for food; importing over a clothing product keeps its type, clothing details and sizes. |
 
 ## Inventory & procurement
 
 | Item | Behaviour |
 |---|---|
 | Flow | Supplier → purchase order (INR, DRAFT → SENT) → goods receipt (GRN) creates one QC-pending batch per line → QC PASSED makes it sellable; FAILED writes it off as damaged. |
-| Sellable stock | `sum(qty_available - qty_reserved)` over batches that are QC-passed, not expired, in an active warehouse, and expire on or after *today (IST) + transit days + minimum shelf life*. |
-| FEFO | Reservations take the batch that expires first. |
+| Sellable stock | `sum(qty_available - qty_reserved)` over batches that are QC-passed, not expired, in an active warehouse, and either have no expiry date or expire on or after *today (IST) + transit days + minimum shelf life*. |
+| Expiry | Required on goods receipts for food. Clothing is received without one and never expires. |
+| FEFO | Reservations take the batch that expires first. Batches without an expiry date come last, oldest first. |
 | Reservations | `InventoryReservationService.reserve/confirm/release/consume` for the order module. All-or-nothing, 15-minute TTL until confirmed, released by a job every minute. |
 | Concurrency | Batch rows are locked `SELECT … FOR UPDATE` in a fixed order at READ COMMITTED, with retry on lock contention. `CHECK (qty_reserved <= qty_available)` is enforced in the database. A 40-thread test proves no oversell. |
 | Ledger | `stock_movements` records every change, with deltas and the resulting balances. It is insert-only in code (immutable entity, a repository without update or delete). It is not enforced by DB triggers, because creating triggers needs SUPER when binary logging is on. |
@@ -307,6 +311,8 @@ Only `OrderStateMachine` changes a status. It holds the table of allowed changes
 | Private files | PDFs and issue photos are encrypted (`PrivateFileStore`, AES-256-GCM), because media storage is public. Only endpoints that check permissions return them. **They cannot be read without `DATA_ENCRYPTION_KEY`, so back it up.** |
 | Couriers | `ShippingProvider` is the interface. Only `MANUAL` exists: staff enter the air waybill number and tracking link, and record tracking updates. **Not built yet:** a courier API with rates, pickup booking, labels, tracking webhooks and polling. |
 | Issue reports | For N days after delivery. Admins approve a refund or a replacement, or reject the report. A replacement is a `RESHIP` parcel that goes through the same warehouse steps and never changes the order's status. |
+| Size exchange | Clothing that does not fit is reported as `SIZE_EXCHANGE` with the wanted size (`exchangeVariantId`): another live size of the same product, costing no more than was paid. No photos needed. `POST /admin/issues/{id}/exchange` reserves the new size and creates a `RESHIP` parcel that carries it; the commercial invoice shows the new size, the original value and "Size exchange for <SKU>". There are no refunds for fit, and the store does not ask for the first item back unless the admin's note says so. Store credit is not built yet. |
+| Clothing on documents | The fibre content is copied onto the order item and printed in the commercial invoice description, as US customs needs it. FDA Prior Notice is not needed for parcels with only clothing. |
 | Corrections | A SUPER_ADMIN can force a status with a reason. It moves no stock or money, cannot cross the handover, and also corrects the parcel. |
 | Messages | Order events go through the outbox to the notification module, which queues one row per channel with a unique key, so each email or push is sent once even when an event is delivered twice. |
 

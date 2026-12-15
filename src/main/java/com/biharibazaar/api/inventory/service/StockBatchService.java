@@ -47,7 +47,7 @@ public class StockBatchService {
      * Creates a QC-pending batch from a goods receipt line and records the RECEIPT movement.
      */
     public StockBatch receive(Warehouse warehouse, Long variantId, StockBatch.Receipt receipt, String grnNumber) {
-        if (receipt.expiryDate().isBefore(sellabilityPolicy.today())) {
+        if (receipt.expiryDate() != null && receipt.expiryDate().isBefore(sellabilityPolicy.today())) {
             throw new BusinessRuleException("Batch " + receipt.batchNo() + " is already past its expiry date.");
         }
         if (batchRepository.existsByWarehouseIdAndVariantIdAndBatchNo(warehouse.getId(), variantId, receipt.batchNo())) {

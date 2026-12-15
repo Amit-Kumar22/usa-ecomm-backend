@@ -85,6 +85,13 @@ public final class CatalogRules {
         return digits;
     }
 
+    /**
+     * Food is classified in HS chapters 01 to 24.
+     */
+    public static boolean isFoodHsCode(String digits) {
+        return Integer.parseInt(digits.substring(0, 2)) <= 24;
+    }
+
     public static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }

@@ -33,8 +33,9 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * A sellable food product with US labelling (ingredients, allergens, nutrition) and export data
- * (country of origin, HS code). Variants and images are managed through this aggregate.
+ * A sellable product: food with US labelling (ingredients, allergens, nutrition), or clothing with
+ * fabric, care and size details. Both carry export data (country of origin, HS code). Variants and
+ * images are managed through this aggregate.
  */
 @Getter
 @AuditTrail
@@ -76,6 +77,14 @@ public class Product extends BaseEntity {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 16)
     private ProductStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "product_type", nullable = false, length = 16)
+    private ProductType productType = ProductType.FOOD;
+
+    @Embedded
+    private ApparelInfo apparel;
 
     @Column(name = "seo_title", length = 160)
     private String seoTitle;
@@ -163,6 +172,8 @@ public class Product extends BaseEntity {
         this.storageInstructions = details.storageInstructions();
         this.hsCode = details.hsCode();
         this.fragile = details.fragile();
+        this.productType = Objects.requireNonNull(details.productType());
+        this.apparel = details.apparel();
         replaceTags(details.tags());
         this.allergens.clear();
         this.allergens.addAll(details.allergens());
@@ -231,6 +242,10 @@ public class Product extends BaseEntity {
         return deletedAt != null;
     }
 
+    public boolean isApparel() {
+        return productType == ProductType.APPAREL;
+    }
+
     public void softDelete(Instant now) {
         this.deletedAt = now;
         this.status = ProductStatus.ARCHIVED;
@@ -250,6 +265,6 @@ public class Product extends BaseEntity {
                                  String originStory, String brand, boolean veg, String seoTitle, String seoDescription,
                                  String ingredients, NutritionFacts nutrition, Integer shelfLifeDays,
                                  String storageInstructions, String hsCode, boolean fragile, Set<String> tags,
-                                 Set<Allergen> allergens) {
+                                 Set<Allergen> allergens, ProductType productType, ApparelInfo apparel) {
     }
 }

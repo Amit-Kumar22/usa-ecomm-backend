@@ -3,6 +3,7 @@ package com.biharibazaar.api.catalog.controller;
 import com.biharibazaar.api.catalog.dto.CategoryNodeResponse;
 import com.biharibazaar.api.catalog.dto.HomeFeedResponse;
 import com.biharibazaar.api.catalog.dto.ProductDetailResponse;
+import com.biharibazaar.api.catalog.dto.ProductFiltersResponse;
 import com.biharibazaar.api.catalog.dto.ProductSummaryResponse;
 import com.biharibazaar.api.catalog.service.ProductListQuery;
 import com.biharibazaar.api.catalog.service.PublicCatalogService;
@@ -56,6 +57,18 @@ public class PublicCatalogController {
     @GetMapping("/products")
     public PageResponse<ProductSummaryResponse> products(@Valid @ParameterObject ProductListQuery query) {
         return catalogService.listProducts(query);
+    }
+
+    @Operation(summary = "Filter choices", description = "Sizes, colours and fabrics of the products that match the other "
+            + "filters, each with the number of products. The size, colour and fabric filters themselves are ignored, so "
+            + "every choice stays visible. Use type=apparel and a category for a clothing shop page.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Choices"),
+            @ApiResponse(responseCode = "400", description = "Invalid filter")
+    })
+    @GetMapping("/filters")
+    public ProductFiltersResponse filters(@Valid @ParameterObject ProductListQuery query) {
+        return catalogService.filters(query);
     }
 
     @Operation(summary = "Product detail", description = "Variants with prices and live stock status, images, labelling and origin")

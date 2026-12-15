@@ -3,11 +3,13 @@ package com.biharibazaar.api.catalog.service;
 import com.biharibazaar.api.catalog.domain.Banner;
 import com.biharibazaar.api.catalog.domain.Product;
 import com.biharibazaar.api.catalog.domain.ProductCollection;
+import com.biharibazaar.api.catalog.domain.ProductType;
 import com.biharibazaar.api.catalog.domain.ProductVariant;
 import com.biharibazaar.api.catalog.dto.BannerResponse;
 import com.biharibazaar.api.catalog.dto.CategoryNodeResponse;
 import com.biharibazaar.api.catalog.dto.HomeFeedResponse;
 import com.biharibazaar.api.catalog.dto.ProductDetailResponse;
+import com.biharibazaar.api.catalog.dto.ProductFiltersResponse;
 import com.biharibazaar.api.catalog.dto.ProductSummaryResponse;
 import com.biharibazaar.api.catalog.dto.RatingResponse;
 import com.biharibazaar.api.catalog.dto.VariantResponse;
@@ -15,6 +17,7 @@ import com.biharibazaar.api.catalog.mapper.CatalogMapper;
 import com.biharibazaar.api.catalog.repository.BannerRepository;
 import com.biharibazaar.api.catalog.repository.ProductCollectionRepository;
 import com.biharibazaar.api.catalog.repository.ProductRepository;
+import com.biharibazaar.api.catalog.search.ProductFacets;
 import com.biharibazaar.api.catalog.search.ProductSearchCriteria;
 import com.biharibazaar.api.catalog.search.ProductSearchResult;
 import com.biharibazaar.api.catalog.search.ProductSearchService;
@@ -42,6 +45,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -78,8 +82,26 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
     public PageResponse<ProductSummaryResponse> listProducts(ProductListQuery query) {
         int page = query.page() == null ? 0 : query.page();
         int size = query.size() == null ? DEFAULT_PAGE_SIZE : query.size();
-        CategoryTree tree = categoryTreeService.storefrontTree();
+        ProductSearchCriteria criteria = criteria(query);
+        ProductSearchResult result = searchService.search(criteria, page, size);
 
+        List<ProductSummaryResponse> content = summaries(result.productIds());
+        int totalPages = (int) ((result.total() + size - 1) / size);
+        return new PageResponse<>(content, page, size, result.total(), totalPages);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProductFiltersResponse filters(ProductListQuery query) {
+        ProductFacets facets = searchService.facets(criteria(query));
+        return new ProductFiltersResponse(
+                facets.sizes().stream().map(v -> new ProductFiltersResponse.Choice(v.value(), null, v.count())).toList(),
+                facets.colours().stream().map(v -> new ProductFiltersResponse.Choice(v.value(), v.hex(), v.count())).toList(),
+                facets.fabrics().stream().map(v -> new ProductFiltersResponse.Choice(v.value(), null, v.count())).toList());
+    }
+
+    private ProductSearchCriteria criteria(ProductListQuery query) {
+        CategoryTree tree = categoryTreeService.storefrontTree();
         Set<Long> categoryIds = null;
         if (query.category() != null && !query.category().isBlank()) {
             categoryIds = tree.subtreeIds(query.category().strip()).orElse(Set.of());
@@ -92,16 +114,22 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
         Set<String> tags = query.tags() == null ? null : query.tags().stream()
                 .map(tag -> tag.strip().toLowerCase(Locale.ROOT)).filter(tag -> !tag.isEmpty())
                 .collect(Collectors.toSet());
-
         ProductSort sort = ProductSort.fromParameter(query.sort())
                 .orElse(collectionId != null && (query.q() == null || query.q().isBlank()) ? ProductSort.FEATURED : null);
-        ProductSearchCriteria criteria = new ProductSearchCriteria(query.q(), categoryIds, toCents(query.minPrice()),
-                toCents(query.maxPrice()), tags, query.veg(), Boolean.TRUE.equals(query.inStock()), collectionId, sort);
-        ProductSearchResult result = searchService.search(criteria, page, size);
+        ProductType type = query.type() == null ? null : ProductType.valueOf(query.type().toUpperCase(Locale.ROOT));
+        return new ProductSearchCriteria(query.q(), categoryIds, toCents(query.minPrice()), toCents(query.maxPrice()), tags,
+                query.veg(), Boolean.TRUE.equals(query.inStock()), collectionId, sort, type,
+                lowered(query.sizes(), SizeOrder::normalize), lowered(query.colours(), String::strip),
+                lowered(query.fabrics(), String::strip), query.gender());
+    }
 
-        List<ProductSummaryResponse> content = summaries(result.productIds());
-        int totalPages = (int) ((result.total() + size - 1) / size);
-        return new PageResponse<>(content, page, size, result.total(), totalPages);
+    private static Set<String> lowered(Set<String> values, UnaryOperator<String> clean) {
+        if (values == null) {
+            return null;
+        }
+        Set<String> result = values.stream().filter(value -> value != null && !value.isBlank())
+                .map(value -> clean.apply(value).toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+        return result.isEmpty() ? null : result;
     }
 
     @Override

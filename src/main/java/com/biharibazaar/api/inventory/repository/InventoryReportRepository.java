@@ -17,7 +17,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InventoryReportRepository {
 
-    private static final String SELLABLE = "b.status = 'ACTIVE' AND b.qc_status = 'PASSED' AND b.expiry_date >= :cutoff";
+    private static final String SELLABLE = "b.status = 'ACTIVE' AND b.qc_status = 'PASSED' AND (b.expiry_date IS NULL OR b.expiry_date >= :cutoff)";
 
     private static final String BASE = """
             FROM product_variants v

@@ -12,6 +12,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -69,6 +71,18 @@ public class ProductVariant extends BaseEntity {
     @Column(name = "barcode", length = 32)
     private String barcode;
 
+    /** Clothing size, e.g. M, 32 or Free Size. Empty for food. */
+    @Column(name = "size_label", length = 20)
+    private String size;
+
+    @Column(name = "colour", length = 40)
+    private String colour;
+
+    /** Swatch colour as #RRGGBB. */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "colour_hex", length = 7)
+    private String colourHex;
+
     @Column(name = "max_qty_per_order", nullable = false)
     private int maxQtyPerOrder;
 
@@ -103,6 +117,9 @@ public class ProductVariant extends BaseEntity {
         this.compareAtPrice = details.compareAtPrice();
         this.costPrice = details.costPrice();
         this.barcode = details.barcode();
+        this.size = details.size();
+        this.colour = details.colour();
+        this.colourHex = details.colourHex();
         this.maxQtyPerOrder = details.maxQtyPerOrder();
         this.sortOrder = details.sortOrder();
         this.active = details.active();
@@ -126,6 +143,7 @@ public class ProductVariant extends BaseEntity {
      */
     public record VariantDetails(String sku, String name, int netWeightG, int shippingWeightG, Integer lengthMm,
                                  Integer widthMm, Integer heightMm, Money price, Money compareAtPrice, Money costPrice,
-                                 String barcode, int maxQtyPerOrder, int sortOrder, boolean active) {
+                                 String barcode, int maxQtyPerOrder, int sortOrder, boolean active, String size,
+                                 String colour, String colourHex) {
     }
 }

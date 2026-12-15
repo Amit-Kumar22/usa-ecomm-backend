@@ -1,5 +1,8 @@
 package com.biharibazaar.api.issue.service;
 
+import com.biharibazaar.api.issue.domain.IssueType;
+import com.biharibazaar.api.catalog.service.StorefrontCatalog;
+import com.biharibazaar.api.catalog.service.StorefrontVariant;
 import com.biharibazaar.api.common.error.ConflictException;
 import com.biharibazaar.api.common.error.ErrorCode;
 import com.biharibazaar.api.common.error.NotFoundException;
@@ -56,6 +59,7 @@ public class IssueServiceImpl implements IssueService {
     private final OrderIssuePhotoRepository photoRepository;
     private final PrivateFileStore files;
     private final IssueViews views;
+    private final StorefrontCatalog catalog;
     private final IssueProperties properties;
     private final MediaProperties mediaProperties;
     private final Clock clock;
@@ -99,10 +103,10 @@ public class IssueServiceImpl implements IssueService {
         Long orderId = orderService.requireOwn(userPublicId, orderPublicId);
         return transactions.execute(() -> {
             CustomerOrder order = requireReportable(orderRepository.findByIdForUpdate(orderId).orElseThrow());
-            Map<OrderItem, Integer> quantities = quantities(order, request.items());
+            List<OrderIssue.Line> lines = lines(order, request);
             List<OrderIssuePhoto> photos = photos(orderId, request);
             OrderIssue issue = issueRepository.saveAndFlush(
-                    new OrderIssue(order, request.type(), request.description().strip(), quantities));
+                    new OrderIssue(order, request.type(), request.description().strip(), lines));
             photos.forEach(photo -> photo.useIn(issue));
             photoRepository.flush();
             log.info("Issue {} ({}) reported for order {}", issue.getPublicId(), issue.getType(), order.getOrderNumber());
@@ -127,12 +131,14 @@ public class IssueServiceImpl implements IssueService {
     /**
      * Units already in another report that was not rejected cannot be reported again.
      */
-    private Map<OrderItem, Integer> quantities(CustomerOrder order, List<CreateIssueRequest.Item> requested) {
+    private List<OrderIssue.Line> lines(CustomerOrder order, CreateIssueRequest request) {
+        List<CreateIssueRequest.Item> requested = request.items();
         Map<Long, Integer> reported = issueRepository.findByOrderIdOrderByIdDesc(order.getId()).stream()
                 .filter(issue -> issue.getStatus() != IssueStatus.REJECTED)
                 .flatMap(issue -> issue.getItems().stream())
                 .collect(Collectors.toMap(item -> item.getOrderItem().getId(), OrderIssueItem::getQuantity, Integer::sum));
         Map<OrderItem, Integer> quantities = new LinkedHashMap<>();
+        List<OrderIssue.Line> lines = new ArrayList<>();
         for (int i = 0; i < requested.size(); i++) {
             CreateIssueRequest.Item line = requested.get(i);
             String field = "items[" + i + "]";
@@ -146,8 +152,46 @@ public class IssueServiceImpl implements IssueService {
             if (quantities.put(item, line.quantity()) != null) {
                 throw ValidationException.ofField(field + ".variantId", "is listed twice", "Unique");
             }
+            lines.add(new OrderIssue.Line(item, line.quantity(), exchange(request.type(), order, item, line, field)));
         }
-        return quantities;
+        return lines;
+    }
+
+    /**
+     * The size wanted instead: another live size of the same clothing product that costs no more than
+     * was paid, so nothing more has to be charged.
+     */
+    private OrderIssue.ExchangeVariant exchange(IssueType type, CustomerOrder order, OrderItem item,
+                                                CreateIssueRequest.Item line, String field) {
+        String wantedId = line.exchangeVariantId() == null || line.exchangeVariantId().isBlank() ? null
+                : line.exchangeVariantId().strip();
+        String wantedField = field + ".exchangeVariantId";
+        if (type != IssueType.SIZE_EXCHANGE) {
+            if (wantedId != null) {
+                throw ValidationException.ofField(wantedField, "is only for SIZE_EXCHANGE", "Null");
+            }
+            return null;
+        }
+        if (wantedId == null) {
+            throw ValidationException.ofField(wantedField, "choose the size you want instead", "NotBlank");
+        }
+        StorefrontVariant wanted = catalog.variantByPublicId(wantedId).filter(StorefrontVariant::purchasable)
+                .orElseThrow(() -> ValidationException.ofField(wantedField, "is not a size that can be ordered", "Exists"));
+        if (!wanted.apparel()) {
+            throw ValidationException.ofField(field + ".variantId", "only clothing can be exchanged for another size",
+                    "Apparel");
+        }
+        if (!wanted.productPublicId().equals(item.getProductPublicId())) {
+            throw ValidationException.ofField(wantedField, "must be a size of the same product", "SameProduct");
+        }
+        if (wanted.publicId().equals(item.getVariantPublicId())) {
+            throw ValidationException.ofField(wantedField, "must be a different size from the one ordered", "Different");
+        }
+        if (!wanted.price().currency().equals(order.getCurrency())
+                || wanted.price().amountMinor() > item.getUnitPriceMinor()) {
+            throw ValidationException.ofField(wantedField, "costs more than was paid; contact support", "Price");
+        }
+        return new OrderIssue.ExchangeVariant(wanted.id(), wanted.publicId(), wanted.sku(), wanted.variantName());
     }
 
     private List<OrderIssuePhoto> photos(Long orderId, CreateIssueRequest request) {

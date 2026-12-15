@@ -22,8 +22,9 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Long>, J
     String LOCK_TIMEOUT_MS = "5000";
 
     /**
-     * Sellable batches of a variant in FEFO order (earliest expiry first), locked FOR UPDATE so
-     * concurrent reservations of the same variant are serialised and can never oversell.
+     * Sellable batches of a variant in FEFO order (earliest expiry first, batches without an expiry date
+     * last and oldest first), locked FOR UPDATE so concurrent reservations of the same variant are
+     * serialised and can never oversell.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = LOCK_TIMEOUT_MS))
@@ -31,8 +32,8 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Long>, J
             select b from StockBatch b join fetch b.warehouse w
             where b.variantId = :variantId and b.status = com.biharibazaar.api.inventory.domain.BatchStatus.ACTIVE
               and b.qcStatus = com.biharibazaar.api.inventory.domain.QcStatus.PASSED
-              and b.expiryDate >= :cutoff and w.active = true
-            order by b.expiryDate asc, b.id asc""")
+              and (b.expiryDate is null or b.expiryDate >= :cutoff) and w.active = true
+            order by b.expiryDate asc nulls last, b.id asc""")
     List<StockBatch> findSellableForUpdate(@Param("variantId") Long variantId, @Param("cutoff") LocalDate cutoff);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -53,7 +54,7 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Long>, J
     @Query("""
             select b from StockBatch b join fetch b.warehouse
             where b.variantId = :variantId and (:warehouseId is null or b.warehouse.id = :warehouseId)
-            order by b.expiryDate asc, b.id asc""")
+            order by b.expiryDate asc nulls last, b.id asc""")
     List<StockBatch> findByVariant(@Param("variantId") Long variantId, @Param("warehouseId") Long warehouseId);
 
     /**
@@ -64,7 +65,7 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Long>, J
             from StockBatch b
             where b.variantId in :variantIds and b.status = com.biharibazaar.api.inventory.domain.BatchStatus.ACTIVE
               and b.qcStatus = com.biharibazaar.api.inventory.domain.QcStatus.PASSED
-              and b.expiryDate >= :cutoff and b.warehouse.active = true
+              and (b.expiryDate is null or b.expiryDate >= :cutoff) and b.warehouse.active = true
             group by b.variantId""")
     List<VariantSellable> sellableByVariant(@Param("variantIds") Collection<Long> variantIds,
                                             @Param("cutoff") LocalDate cutoff);

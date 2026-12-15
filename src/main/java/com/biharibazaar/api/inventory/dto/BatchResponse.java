@@ -19,7 +19,8 @@ public record BatchResponse(
         @Schema(example = "IN-BR-PAT-01") String warehouseCode,
         LocalDate manufacturingDate,
         LocalDate expiryDate,
-        @Schema(description = "Days from today (warehouse time) to expiry", example = "84") long daysToExpiry,
+        @Schema(description = "Days from today (warehouse time) to expiry; null when the goods do not expire", example = "84")
+        Long daysToExpiry,
         int qtyReceived,
         @Schema(description = "Good stock on hand, including reserved") int qtyAvailable,
         int qtyReserved,

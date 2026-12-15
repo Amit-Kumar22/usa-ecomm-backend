@@ -285,7 +285,7 @@ public class ProductCsvServiceImpl implements ProductCsvService {
                 isEmpty(nutrition) ? null : nutrition, integer(row, ProductCsvColumns.SHELF_LIFE_DAYS, run),
                 row.get(ProductCsvColumns.STORAGE_INSTRUCTIONS), row.get(ProductCsvColumns.HS_CODE),
                 bool(row, ProductCsvColumns.FRAGILE, run), new LinkedHashSet<>(list(row.get(ProductCsvColumns.TAGS))),
-                allergens);
+                allergens, null, null);
         validate(request, row, run, Map.of("categoryId", ProductCsvColumns.CATEGORY_SLUG, "name", ProductCsvColumns.PRODUCT_NAME));
         return category.isPresent() ? Optional.of(request) : Optional.empty();
     }
@@ -297,7 +297,8 @@ public class ProductCsvServiceImpl implements ProductCsvService {
                 integer(row, ProductCsvColumns.HEIGHT_MM, run), decimal(row, ProductCsvColumns.PRICE_USD, run),
                 decimal(row, ProductCsvColumns.COMPARE_AT_USD, run), decimal(row, ProductCsvColumns.COST_INR, run),
                 row.get(ProductCsvColumns.BARCODE), integer(row, ProductCsvColumns.MAX_QTY_PER_ORDER, run),
-                integer(row, ProductCsvColumns.VARIANT_SORT_ORDER, run), bool(row, ProductCsvColumns.VARIANT_ACTIVE, run));
+                integer(row, ProductCsvColumns.VARIANT_SORT_ORDER, run), bool(row, ProductCsvColumns.VARIANT_ACTIVE, run),
+                null, null, null);
         validate(request, row, run, Map.of("name", ProductCsvColumns.VARIANT_NAME, "price", ProductCsvColumns.PRICE_USD,
                 "compareAtPrice", ProductCsvColumns.COMPARE_AT_USD, "costPrice", ProductCsvColumns.COST_INR,
                 "sortOrder", ProductCsvColumns.VARIANT_SORT_ORDER, "active", ProductCsvColumns.VARIANT_ACTIVE,

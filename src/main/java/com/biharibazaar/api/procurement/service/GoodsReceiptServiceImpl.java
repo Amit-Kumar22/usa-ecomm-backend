@@ -91,7 +91,11 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
                 errors.add(new FieldErrorItem(prefix + "quantity", "exceeds the " + item.remaining()
                         + " unit(s) still outstanding for " + item.getVariant().getSku(), "OverReceipt"));
             }
-            if (line.manufacturingDate() != null && line.manufacturingDate().isAfter(line.expiryDate())) {
+            if (line.expiryDate() == null && !item.getVariant().getProduct().isApparel()) {
+                errors.add(new FieldErrorItem(prefix + "expiryDate", "is required for food", "Required"));
+            }
+            if (line.manufacturingDate() != null && line.expiryDate() != null
+                    && line.manufacturingDate().isAfter(line.expiryDate())) {
                 errors.add(new FieldErrorItem(prefix + "manufacturingDate", "must not be after the expiry date", "Dates"));
             }
         }

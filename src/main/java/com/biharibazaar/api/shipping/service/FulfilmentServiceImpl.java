@@ -344,7 +344,7 @@ public class FulfilmentServiceImpl implements FulfilmentService {
         log.warn("A batch held for {} can no longer be used; choosing batches again", reference);
         reservations.release(reference, "Batch can no longer be used");
         reservations.reserve(reference, shipment.getItems().stream()
-                .map(item -> new ReservationLine(item.getOrderItem().getVariantId(), item.getQuantity())).toList());
+                .map(item -> new ReservationLine(item.variantId(), item.getQuantity())).toList());
         reservations.confirm(reference);
         return reservations.allocations(reference);
     }
@@ -353,7 +353,7 @@ public class FulfilmentServiceImpl implements FulfilmentService {
         Map<Long, Integer> held = allocations.stream().collect(Collectors.toMap(
                 ReservationResult.Allocation::variantId, ReservationResult.Allocation::quantity, Integer::sum));
         Map<Long, Integer> needed = shipment.getItems().stream().collect(Collectors.toMap(
-                item -> item.getOrderItem().getVariantId(), ShipmentItem::getQuantity, Integer::sum));
+                ShipmentItem::variantId, ShipmentItem::getQuantity, Integer::sum));
         if (!held.equals(needed)) {
             throw new ConflictException(ErrorCode.STOCK_NOT_ALLOCATED,
                     "The stock for this parcel is not allocated. Ask an admin to check the order.");

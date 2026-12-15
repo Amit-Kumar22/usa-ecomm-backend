@@ -27,7 +27,7 @@ public record GoodsReceiptRequest(
             @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9/_.-]{0,63}$", message = "must be 1-64 letters, digits or / _ . -")
             String batchNo,
             @Schema(example = "2026-11-20") LocalDate manufacturingDate,
-            @Schema(example = "2027-02-18") @NotNull LocalDate expiryDate
+            @Schema(description = "Required for food; leave out for clothing", example = "2027-02-18") LocalDate expiryDate
     ) {
     }
 }

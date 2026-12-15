@@ -125,17 +125,23 @@ public class Shipment extends BaseEntity {
      */
     public static Shipment original(CustomerOrder order) {
         Shipment shipment = new Shipment(order.getId(), ShipmentKind.ORIGINAL, order.getOrderNumber());
-        order.getItems().forEach(item -> shipment.items.add(new ShipmentItem(shipment, item, item.getQuantity())));
+        order.getItems().forEach(item -> shipment.items.add(new ShipmentItem(shipment, item, item.getQuantity(), null)));
         return shipment;
     }
 
     /**
      * @param stockReference the reservation made for the replacement items
      */
-    public static Shipment reship(CustomerOrder order, String stockReference, Map<OrderItem, Integer> quantities) {
+    public static Shipment reship(CustomerOrder order, String stockReference, List<ReshipLine> lines) {
         Shipment shipment = new Shipment(order.getId(), ShipmentKind.RESHIP, stockReference);
-        quantities.forEach((item, quantity) -> shipment.items.add(new ShipmentItem(shipment, item, quantity)));
+        lines.forEach(line -> shipment.items.add(new ShipmentItem(shipment, line.item(), line.quantity(), line.exchange())));
         return shipment;
+    }
+
+    /**
+     * @param exchange the size sent instead of the ordered one, or {@code null} to send the same item
+     */
+    public record ReshipLine(OrderItem item, int quantity, ShipmentItem.Exchange exchange) {
     }
 
     public List<ShipmentItem> getItems() {
@@ -151,7 +157,7 @@ public class Shipment extends BaseEntity {
     }
 
     public int netWeightG() {
-        return items.stream().mapToInt(item -> Math.multiplyExact(item.getOrderItem().getNetWeightG(), item.getQuantity()))
+        return items.stream().mapToInt(item -> Math.multiplyExact(item.netWeightG(), item.getQuantity()))
                 .reduce(0, Math::addExact);
     }
 

@@ -1,6 +1,7 @@
 package com.biharibazaar.api.catalog.dto;
 
 import com.biharibazaar.api.catalog.domain.Allergen;
+import com.biharibazaar.api.catalog.domain.ProductType;
 import com.biharibazaar.api.inventory.service.StockStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -11,6 +12,7 @@ import java.util.Set;
 public record ProductDetailResponse(
         String publicId,
         @Schema(example = "gaya-thekua") String slug,
+        @Schema(example = "FOOD") ProductType productType,
         @Schema(example = "Gaya Thekua") String name,
         String shortDescription,
         String description,
@@ -34,20 +36,21 @@ public record ProductDetailResponse(
         List<VariantResponse> variants,
         @Schema(description = "Best status across variants") StockStatus stockStatus,
         @Schema(description = "Average of approved reviews; the reviews are at /public/catalog/products/{slug}/reviews")
-        RatingResponse rating
+        RatingResponse rating,
+        @Schema(description = "APPAREL only: fabric, care, set contents and size chart") ApparelDto apparel
 ) {
 
     public ProductDetailResponse withStock(List<VariantResponse> stockedVariants, StockStatus overall) {
-        return new ProductDetailResponse(publicId, slug, name, shortDescription, description, originPlace, originStory,
+        return new ProductDetailResponse(publicId, slug, productType, name, shortDescription, description, originPlace, originStory,
                 brand, veg, category, breadcrumbs, tags, allergens, ingredients, nutrition, shelfLifeDays,
                 storageInstructions, countryOfOrigin, fragile, seoTitle, seoDescription, images, stockedVariants, overall,
-                rating);
+                rating, apparel);
     }
 
     public ProductDetailResponse withRating(RatingResponse current) {
-        return new ProductDetailResponse(publicId, slug, name, shortDescription, description, originPlace, originStory,
+        return new ProductDetailResponse(publicId, slug, productType, name, shortDescription, description, originPlace, originStory,
                 brand, veg, category, breadcrumbs, tags, allergens, ingredients, nutrition, shelfLifeDays,
                 storageInstructions, countryOfOrigin, fragile, seoTitle, seoDescription, images, variants, stockStatus,
-                current);
+                current, apparel);
     }
 }

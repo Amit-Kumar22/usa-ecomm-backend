@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.service;
 
+import com.biharibazaar.api.catalog.domain.Gender;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -23,6 +24,12 @@ public record ProductListQuery(
         @Schema(description = "Match any tag", example = "chhath") @Size(max = 10) Set<@Size(max = 40) String> tags,
         Boolean veg,
         @Schema(description = "Only products with stock") Boolean inStock,
+        @Schema(description = "food | apparel", example = "apparel")
+        @Pattern(regexp = "^(food|apparel)$", message = "must be food or apparel") String type,
+        @Schema(description = "Clothing sizes, match any", example = "M") @Size(max = 20) Set<@Size(max = 20) String> sizes,
+        @Schema(description = "Colours, match any", example = "Maroon") @Size(max = 20) Set<@Size(max = 40) String> colours,
+        @Schema(description = "Fabrics, match any", example = "Silk") @Size(max = 10) Set<@Size(max = 80) String> fabrics,
+        @Schema(example = "WOMEN") Gender gender,
         @Schema(description = "relevance | popular | newest | price_asc | price_desc | featured", example = "popular")
         @Pattern(regexp = "^(relevance|popular|newest|price_asc|price_desc|featured)$",
                 message = "must be one of relevance, popular, newest, price_asc, price_desc, featured")

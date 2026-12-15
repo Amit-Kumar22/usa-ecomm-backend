@@ -30,7 +30,10 @@ public class IssueViews {
                 issue.getDescription(), issue.getStatus(),
                 issue.getItems().stream().map(item -> new IssueResponse.Item(item.getOrderItem().getVariantPublicId(),
                         item.getOrderItem().getSku(), item.getOrderItem().getProductName(),
-                        item.getOrderItem().getVariantName(), item.getQuantity())).toList(),
+                        item.getOrderItem().getVariantName(), item.getQuantity(),
+                        item.getExchangeVariantPublicId() == null ? null : new IssueResponse.Exchange(
+                                item.getExchangeVariantPublicId(), item.getExchangeSku(), item.getExchangeVariantName())))
+                        .toList(),
                 photos.getOrDefault(issue.getId(), List.of()), issue.getResolutionNote(), issue.getDecidedAt(),
                 issue.getCreatedAt())).toList();
     }

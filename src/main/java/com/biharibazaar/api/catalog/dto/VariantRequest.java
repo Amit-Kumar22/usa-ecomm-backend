@@ -18,7 +18,8 @@ public record VariantRequest(
         @Schema(example = "THK-500G") @NotBlank
         @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9-]{2,39}$", message = "must be 3-40 letters, digits or dashes")
         String sku,
-        @Schema(example = "500 g") @NotBlank @Size(max = 80) String name,
+        @Schema(description = "Required for food. For clothing it defaults to the size and colour", example = "500 g")
+        @Size(max = 80) String name,
         @Schema(example = "500") @NotNull @Positive @Max(100000) Integer netWeightG,
         @Schema(description = "Packed weight used for courier rates", example = "560") @NotNull @Positive @Max(100000)
         Integer shippingWeightG,
@@ -33,6 +34,15 @@ public record VariantRequest(
         String barcode,
         @Schema(example = "10") @Min(1) @Max(99) Integer maxQtyPerOrder,
         @Schema(example = "0") Integer sortOrder,
-        @Schema(example = "true") Boolean active
+        @Schema(example = "true") Boolean active,
+        @Schema(description = "Clothing only, and required there. On update, omit to keep the current size", example = "M")
+        @Size(max = 20)
+        @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9 ./-]{0,19}$", message = "must be 1-20 letters, digits, spaces or . / -")
+        String size,
+        @Schema(description = "Clothing only. On update, omit to keep the current value or send \"\" to clear it",
+                example = "Maroon") @Size(max = 40) String colour,
+        @Schema(description = "Clothing only; swatch colour. On update, omit to keep or send \"\" to clear",
+                example = "#8B1A2B")
+        @Pattern(regexp = "^(#[0-9A-Fa-f]{6})?$", message = "must be a colour like #8B1A2B") String colourHex
 ) {
 }

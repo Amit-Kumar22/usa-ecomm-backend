@@ -77,13 +77,22 @@ public class OrderIssue extends BaseEntity {
         // Required by JPA.
     }
 
-    public OrderIssue(CustomerOrder order, IssueType type, String description, Map<OrderItem, Integer> quantities) {
+    public OrderIssue(CustomerOrder order, IssueType type, String description, List<Line> lines) {
         this.orderId = Objects.requireNonNull(order.getId());
         this.userId = order.getUserId();
         this.type = Objects.requireNonNull(type);
         this.description = Objects.requireNonNull(description);
         this.status = IssueStatus.OPEN;
-        quantities.forEach((item, quantity) -> items.add(new OrderIssueItem(this, item, quantity)));
+        lines.forEach(line -> items.add(new OrderIssueItem(this, line)));
+    }
+
+    /**
+     * @param exchange the size wanted instead, for SIZE_EXCHANGE only
+     */
+    public record Line(OrderItem item, int quantity, ExchangeVariant exchange) {
+    }
+
+    public record ExchangeVariant(Long id, String publicId, String sku, String variantName) {
     }
 
     public List<OrderIssueItem> getItems() {
@@ -102,8 +111,28 @@ public class OrderIssue extends BaseEntity {
     }
 
     public void approveReship(Long shipmentId, String staffId, String note, Instant now) {
+        if (type == IssueType.SIZE_EXCHANGE) {
+            throw new ConflictException(ErrorCode.ISSUE_NOT_ALLOWED,
+                    "Sending the same size again does not fix a size problem. Approve the exchange instead.");
+        }
         decide(IssueStatus.RESHIP_APPROVED, staffId, note, now);
         this.reshipmentId = Objects.requireNonNull(shipmentId);
+    }
+
+    /**
+     * @param shipmentId the parcel with the new sizes
+     */
+    public void approveExchange(Long shipmentId, String staffId, String note, Instant now) {
+        requireExchange();
+        decide(IssueStatus.EXCHANGE_APPROVED, staffId, note, now);
+        this.reshipmentId = Objects.requireNonNull(shipmentId);
+    }
+
+    public void requireExchange() {
+        if (type != IssueType.SIZE_EXCHANGE) {
+            throw new ConflictException(ErrorCode.ISSUE_NOT_ALLOWED, "Only a size exchange report can be approved as an "
+                    + "exchange.");
+        }
     }
 
     public void reject(String staffId, String note, Instant now) {

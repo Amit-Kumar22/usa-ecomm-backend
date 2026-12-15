@@ -189,6 +189,7 @@ public class NotificationServiceImpl implements NotificationService {
         String outcome = switch (update.status()) {
             case "REFUND_APPROVED" -> "We approved a refund for the problem you reported.";
             case "RESHIP_APPROVED" -> "We are sending you replacement items for the problem you reported.";
+            case "EXCHANGE_APPROVED" -> "We are sending you the size you asked for.";
             default -> "We have reviewed the problem you reported.";
         };
         Map<String, Object> variables = new HashMap<>(Map.of("orderNumber", order.orderNumber(), "outcome", outcome,

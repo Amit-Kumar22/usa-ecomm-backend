@@ -13,4 +13,10 @@ public interface ProductSearchService {
      * Products similar to {@code productId}: same category first, then shared tags, then popularity.
      */
     ProductSearchResult related(Long productId, Long categoryId, int limit);
+
+    /**
+     * Sizes, colours and fabrics among the products matching the criteria, ignoring the size, colour
+     * and fabric filters themselves.
+     */
+    ProductFacets facets(ProductSearchCriteria criteria);
 }

@@ -23,5 +23,11 @@ public interface AdminIssueService {
      */
     AdminIssueResponse reship(String staffId, String issuePublicId, String note);
 
+    /**
+     * SIZE_EXCHANGE only: holds stock for the sizes the customer asked for and gives the warehouse a
+     * parcel to pick. Getting the first item back is agreed with the customer in the note.
+     */
+    AdminIssueResponse exchange(String staffId, String issuePublicId, String note);
+
     AdminIssueResponse reject(String staffId, String issuePublicId, String note);
 }

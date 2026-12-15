@@ -91,6 +91,10 @@ public class OrderItem extends BaseEntity {
     @Column(name = "height_mm", updatable = false)
     private Integer heightMm;
 
+    /** Fibre content of clothing at the time of the order, for customs; {@code null} for food. */
+    @Column(name = "material", length = 200, updatable = false)
+    private String material;
+
     protected OrderItem() {
         // Required by JPA.
     }
@@ -117,5 +121,6 @@ public class OrderItem extends BaseEntity {
         this.lengthMm = variant.lengthMm();
         this.widthMm = variant.widthMm();
         this.heightMm = variant.heightMm();
+        this.material = variant.material();
     }
 }

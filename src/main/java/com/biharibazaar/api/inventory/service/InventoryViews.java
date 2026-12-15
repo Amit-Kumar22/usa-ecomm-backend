@@ -76,7 +76,8 @@ public class InventoryViews {
     private static BatchResponse batch(StockBatch b, VariantDirectory.VariantInfo v, LocalDate today, LocalDate cutoff) {
         return new BatchResponse(b.getPublicId(), b.getBatchNo(), v == null ? null : v.publicId(), v == null ? null : v.sku(),
                 v == null ? null : v.productName(), v == null ? null : v.variantName(), b.getWarehouse().getCode(),
-                b.getManufacturingDate(), b.getExpiryDate(), ChronoUnit.DAYS.between(today, b.getExpiryDate()),
+                b.getManufacturingDate(), b.getExpiryDate(),
+                b.getExpiryDate() == null ? null : ChronoUnit.DAYS.between(today, b.getExpiryDate()),
                 b.getQtyReceived(), b.getQtyAvailable(), b.getQtyReserved(), b.getQtyDamaged(), b.free(),
                 b.isSellable(cutoff), MoneyResponse.of(Money.ofMinor(b.getUnitCostMinor(), INR)), b.getQcStatus(),
                 b.getQcNotes(), b.getQcCheckedAt(), b.getStatus(), b.getCreatedAt());

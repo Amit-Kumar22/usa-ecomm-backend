@@ -21,6 +21,9 @@ public record AdminVariantResponse(
         int maxQtyPerOrder,
         int sortOrder,
         boolean active,
+        String size,
+        String colour,
+        String colourHex,
         Instant createdAt,
         Instant updatedAt
 ) {
