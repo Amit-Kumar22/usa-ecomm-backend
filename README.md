@@ -125,6 +125,10 @@ mvn test              # unit tests only, no Docker needed
 | `STORAGE_PATH_STYLE_ACCESS` | no | all | `true` for providers that need path-style URLs. Default `false` |
 | `MEDIA_LOCAL_DIR` | no | local | Disk directory for local storage. Default `./var/media` |
 | `SWAGGER_ENABLED` | no | prod | `true` serves API docs in prod, restricted to ADMIN/SUPER_ADMIN. Default `false` |
+| `AI_PROVIDER` | no | all | `GEMINI` turns on AI product drafts. Default `NONE` (off) |
+| `GEMINI_API_KEY` | with `AI_PROVIDER=GEMINI` | all | Google AI Studio key. Without it AI drafts stay off |
+| `GEMINI_MODEL` | no | all | Gemini model that accepts images and JSON-schema output. Default `gemini-3.6-flash` |
+| `AI_DRAFT_DAILY_LIMIT` | no | all | AI drafts allowed per day for the whole store (IST, in memory). Default `100` |
 | `LOG_PATH` | no | prod | Log directory. Default `/var/log/biharibazaar-api` |
 | `MYSQL_DATABASE`, `MYSQL_ROOT_PASSWORD`, `MYSQL_HOST_PORT` | compose | — | Used only by `docker-compose.yml` |
 
@@ -159,6 +163,7 @@ executor. Locally they land in Mailpit at http://localhost:8025.
 | Stock status | `StockAvailabilityService` returns `IN_STOCK`, `LOW_STOCK` or `OUT_OF_STOCK` computed from sellable batches (see Inventory). |
 | Media | `MediaStorageService` with local-disk and S3-compatible implementations. Images can be uploaded via multipart, or via a pre-signed PUT followed by `/complete`. Only JPEG, PNG and WebP are accepted, checked by file signature, up to 5 MB. URLs are built from `STORAGE_PUBLIC_BASE_URL` at read time. |
 | Caching | Caffeine. The category tree is cached for 1 h, product detail and related products for 30 min, and the home feed for 2 min. All are cleared after any admin catalog change commits. Product detail stock status is computed per request. |
+| AI drafts | `POST /admin/catalog/products/ai-draft` with up to 5 uploaded photo ids and notes returns suggestions for the product form (type, name, category, descriptions, SEO, tags, HS code, food label values or clothing details, variants by pack size or size and colour, photo alt text) plus `warnings`. Nothing is saved; prices, cost, stock, weights, expiry and size charts are never suggested. Ingredients and nutrition are kept only when read from a label photo. The answer is cleaned before it is returned: unknown categories, invalid sizes or colours and HS codes of the wrong kind are dropped. `GET` on the same path returns `{"enabled": …}` for the console's button. Off unless `AI_PROVIDER=GEMINI` and `GEMINI_API_KEY` are set; limited to 10 requests a minute per IP and `AI_DRAFT_DAILY_LIMIT` a day. Photos and answers are never logged. |
 | CSV | `GET /admin/catalog/products/export` and `POST /admin/catalog/products/import?dryRun=`. One row per variant. The import is all-or-nothing and returns a per-row error report. Products are matched by slug and variants by SKU. Spreadsheet formulas are neutralised on export. The columns are for food; importing over a clothing product keeps its type, clothing details and sizes. |
 
 ## Inventory & procurement

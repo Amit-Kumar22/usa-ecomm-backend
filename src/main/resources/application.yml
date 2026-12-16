@@ -239,6 +239,17 @@ app:
       path-style-access: ${STORAGE_PATH_STYLE_ACCESS:false}
   crypto:
     data-encryption-key: ${DATA_ENCRYPTION_KEY}
+  ai-draft:
+    # NONE (off) or GEMINI. Gemini also needs GEMINI_API_KEY; without it drafts stay off.
+    provider: ${AI_PROVIDER:NONE}
+    daily-limit: ${AI_DRAFT_DAILY_LIMIT:100}
+    max-images: 5
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-3.6-flash}
+      api-url: ${GEMINI_API_URL:https://generativelanguage.googleapis.com}
+      connect-timeout: 10s
+      read-timeout: 90s
   inventory:
     business-time-zone: Asia/Kolkata
     min-remaining-shelf-life-days: ${INVENTORY_MIN_SHELF_LIFE_DAYS:30}
@@ -412,6 +423,11 @@ app:
         methods: [POST]
         patterns: [/api/v1/me/stock-alerts, /api/v1/me/devices, /api/v1/me/devices/unregister]
         capacity: 30
+        period: 1m
+      - name: admin-ai-draft
+        methods: [POST]
+        patterns: [/api/v1/admin/catalog/products/ai-draft]
+        capacity: 10
         period: 1m
       - name: unsubscribe
         methods: [POST]

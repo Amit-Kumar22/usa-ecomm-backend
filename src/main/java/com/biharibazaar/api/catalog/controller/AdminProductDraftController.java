@@ -1,0 +1,61 @@
+package com.biharibazaar.api.catalog.controller;
+
+import com.biharibazaar.api.catalog.ai.ProductDraftService;
+import com.biharibazaar.api.catalog.dto.ProductDraftRequest;
+import com.biharibazaar.api.catalog.dto.ProductDraftResponse;
+import com.biharibazaar.api.common.web.ApiPaths;
+import com.biharibazaar.api.security.Role;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@Tag(name = "Admin: catalog AI drafts", description = "Fill the product form from photos and notes with AI")
+@RestController
+@RequestMapping(ApiPaths.ADMIN + "/catalog/products/ai-draft")
+@PreAuthorize(Role.HAS_ADMIN)
+@RequiredArgsConstructor
+@ApiResponses({
+        @ApiResponse(responseCode = "401", description = "Not authenticated"),
+        @ApiResponse(responseCode = "403", description = "Requires ADMIN or SUPER_ADMIN")
+})
+public class AdminProductDraftController {
+
+    private final ProductDraftService service;
+
+    @Operation(summary = "Is AI drafting available?", description = "Lets the admin console show or hide the "
+            + "\"Fill with AI\" button. Example: {\"enabled\": true}")
+    @GetMapping
+    public Map<String, Boolean> status() {
+        return Map.of("enabled", service.isEnabled());
+    }
+
+    @Operation(summary = "Suggest product details from photos and notes",
+            description = "Upload the photos through the media API first, then send their ids with a few lines of "
+                    + "notes. Returns suggestions for the product form; nothing is saved. Prices, cost, stock, weights "
+                    + "and expiry are never suggested. For food, include a photo of the pack label so ingredients and "
+                    + "nutrition can be read. Can take up to a minute.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Suggestions; check `warnings`"),
+            @ApiResponse(responseCode = "400", description = "Validation failed (too many photos, or the AI would not "
+                    + "read them: code AiBlocked)"),
+            @ApiResponse(responseCode = "404", description = "Media asset not found"),
+            @ApiResponse(responseCode = "422", description = "MEDIA_NOT_READY"),
+            @ApiResponse(responseCode = "429", description = "Daily draft limit used up, or the AI service is busy"),
+            @ApiResponse(responseCode = "503", description = "AI drafts are not set up, or the AI service failed")
+    })
+    @PostMapping
+    public ProductDraftResponse draft(@Valid @RequestBody ProductDraftRequest request) {
+        return service.draft(request);
+    }
+}
