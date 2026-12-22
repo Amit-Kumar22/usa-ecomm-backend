@@ -1,7 +1,9 @@
 package com.biharibazaar.api.catalog;
 
 import com.biharibazaar.api.catalog.ai.AiDraftException;
+import com.biharibazaar.api.catalog.ai.AiProvider;
 import com.biharibazaar.api.catalog.ai.ProductDraftAi;
+import com.biharibazaar.api.catalog.ai.ProductDraftAiRegistry;
 import com.biharibazaar.api.support.AbstractIntegrationTest;
 import com.biharibazaar.api.support.ApiClient.Response;
 import com.biharibazaar.api.support.CatalogFixtures;
@@ -16,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +37,10 @@ class ProductDraftIT extends AbstractIntegrationTest {
     private static final String DRAFT = "/api/v1/admin/catalog/products/ai-draft";
 
     @MockitoBean
-    private ProductDraftAi ai;
+    private ProductDraftAiRegistry registry;
+
+    private final ProductDraftAi ai = org.mockito.Mockito.mock(ProductDraftAi.class);
+    private final ProductDraftAi claude = org.mockito.Mockito.mock(ProductDraftAi.class);
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -49,6 +55,14 @@ class ProductDraftIT extends AbstractIntegrationTest {
         catalog = new CatalogFixtures(api, restTemplate, jdbc, admin);
         when(ai.isEnabled()).thenReturn(true);
         when(ai.label()).thenReturn("mock / test");
+        when(claude.isEnabled()).thenReturn(true);
+        when(claude.label()).thenReturn("claude / test");
+        when(registry.isEnabled()).thenReturn(true);
+        when(registry.defaultProvider()).thenReturn(Optional.of(AiProvider.GEMINI));
+        when(registry.providers()).thenReturn(List.of(AiProvider.GEMINI, AiProvider.CLAUDE));
+        when(registry.resolve(null)).thenReturn(Optional.of(ai));
+        when(registry.resolve(AiProvider.GEMINI)).thenReturn(Optional.of(ai));
+        when(registry.resolve(AiProvider.CLAUDE)).thenReturn(Optional.of(claude));
     }
 
     @Test
@@ -84,7 +98,30 @@ class ProductDraftIT extends AbstractIntegrationTest {
         assertThat(images.getValue().get(0).data()).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
         assertThat(text.getValue()).contains("white kurta, M and L").contains(categoryId + ": ");
 
-        assertThat(api.get(DRAFT, admin).json().path("enabled").asBoolean()).isTrue();
+        JsonNode status = api.get(DRAFT, admin).json();
+        assertThat(status.path("enabled").asBoolean()).isTrue();
+        assertThat(status.path("defaultProvider").asText()).isEqualTo("GEMINI");
+        assertThat(status.path("providers").findValuesAsText("id")).containsExactly("GEMINI", "CLAUDE");
+        assertThat(status.path("providers").path(1).path("model").asText()).isEqualTo("claude / test");
+    }
+
+    @Test
+    void theAdminCanPickTheAi() throws Exception {
+        String photo = catalog.uploadImage();
+        when(claude.generate(anyString(), anyString(), anyList(), anyMap())).thenReturn(json.readTree(
+                "{\"productType\":\"FOOD\",\"name\":\"Thekua\",\"variants\":[{\"name\":\"250 g\"}]}"));
+        Response picked = api.post(DRAFT, Map.of("mediaAssetIds", List.of(photo), "provider", "CLAUDE",
+                "productType", "FOOD"), admin);
+        assertThat(picked.status()).as(picked.raw()).isEqualTo(200);
+        assertThat(picked.json().path("generatedBy").asText()).isEqualTo("claude / test");
+        verify(ai, org.mockito.Mockito.never()).generate(anyString(), anyString(), any(), anyMap());
+
+        when(registry.resolve(AiProvider.CLAUDE)).thenReturn(Optional.empty());
+        Response notSetUp = api.post(DRAFT, Map.of("mediaAssetIds", List.of(photo), "provider", "CLAUDE"), admin);
+        assertThat(notSetUp.status()).as(notSetUp.raw()).isEqualTo(400);
+        assertThat(notSetUp.raw()).contains("AiProvider");
+        assertThat(api.post(DRAFT, Map.of("mediaAssetIds", List.of(photo), "provider", "OPENAI"), admin).status())
+                .isEqualTo(400);
     }
 
     @Test
@@ -102,7 +139,7 @@ class ProductDraftIT extends AbstractIntegrationTest {
                 .status()).isEqualTo(404);
         assertThat(api.post(DRAFT, Map.of("mediaAssetIds", List.of(photo)), null).status()).isEqualTo(401);
 
-        when(ai.isEnabled()).thenReturn(false);
+        when(registry.isEnabled()).thenReturn(false);
         assertThat(api.post(DRAFT, Map.of("mediaAssetIds", List.of(photo)), admin).status()).isEqualTo(503);
         assertThat(api.get(DRAFT, admin).json().path("enabled").asBoolean()).isFalse();
         verify(ai, org.mockito.Mockito.times(1)).generate(anyString(), anyString(), any(), anyMap());

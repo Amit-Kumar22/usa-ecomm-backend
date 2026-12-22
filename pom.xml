@@ -31,6 +31,7 @@
         <openpdf.version>3.0.7</openpdf.version>
         <shedlock.version>6.11.0</shedlock.version>
         <poi.version>6.0.0</poi.version>
+        <anthropic-java.version>3.24.0</anthropic-java.version>
     </properties>
 
     <dependencyManagement>
@@ -50,6 +51,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>${anthropic-java.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

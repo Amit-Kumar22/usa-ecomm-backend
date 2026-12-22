@@ -1,6 +1,7 @@
 package com.biharibazaar.api.catalog.controller;
 
 import com.biharibazaar.api.catalog.ai.ProductDraftService;
+import com.biharibazaar.api.catalog.dto.AiDraftStatusResponse;
 import com.biharibazaar.api.catalog.dto.ProductDraftRequest;
 import com.biharibazaar.api.catalog.dto.ProductDraftResponse;
 import com.biharibazaar.api.common.web.ApiPaths;
@@ -18,8 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
 @Tag(name = "Admin: catalog AI drafts", description = "Fill the product form from photos and notes with AI")
 @RestController
 @RequestMapping(ApiPaths.ADMIN + "/catalog/products/ai-draft")
@@ -33,22 +32,22 @@ public class AdminProductDraftController {
 
     private final ProductDraftService service;
 
-    @Operation(summary = "Is AI drafting available?", description = "Lets the admin console show or hide the "
-            + "\"Fill with AI\" button. Example: {\"enabled\": true}")
+    @Operation(summary = "Is AI drafting available, and with which AI?", description = "Lets the admin console "
+            + "show or hide the \"Fill with AI\" button and offer a choice of AI (send its `id` as `provider`).")
     @GetMapping
-    public Map<String, Boolean> status() {
-        return Map.of("enabled", service.isEnabled());
+    public AiDraftStatusResponse status() {
+        return service.status();
     }
 
     @Operation(summary = "Suggest product details from photos and notes",
             description = "Upload the photos through the media API first, then send their ids with a few lines of "
-                    + "notes. Returns suggestions for the product form; nothing is saved. Prices, cost, stock, weights "
+                    + "notes, and optionally `provider` (GEMINI or CLAUDE). Returns suggestions for the product form; nothing is saved. Prices, cost, stock, weights "
                     + "and expiry are never suggested. For food, include a photo of the pack label so ingredients and "
                     + "nutrition can be read. Can take up to a minute.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Suggestions; check `warnings`"),
-            @ApiResponse(responseCode = "400", description = "Validation failed (too many photos, or the AI would not "
-                    + "read them: code AiBlocked)"),
+            @ApiResponse(responseCode = "400", description = "Validation failed (too many photos; the chosen AI is "
+                    + "not set up: code AiProvider; or the AI would not read them: code AiBlocked)"),
             @ApiResponse(responseCode = "404", description = "Media asset not found"),
             @ApiResponse(responseCode = "422", description = "MEDIA_NOT_READY"),
             @ApiResponse(responseCode = "429", description = "Daily draft limit used up, or the AI service is busy"),

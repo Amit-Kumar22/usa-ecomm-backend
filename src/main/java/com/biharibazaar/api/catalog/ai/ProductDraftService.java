@@ -1,6 +1,7 @@
 package com.biharibazaar.api.catalog.ai;
 
 import com.biharibazaar.api.catalog.domain.Category;
+import com.biharibazaar.api.catalog.dto.AiDraftStatusResponse;
 import com.biharibazaar.api.catalog.dto.ProductDraftRequest;
 import com.biharibazaar.api.catalog.dto.ProductDraftResponse;
 import com.biharibazaar.api.catalog.repository.CategoryRepository;
@@ -36,7 +37,7 @@ import java.util.Set;
 @Service
 public class ProductDraftService {
 
-    private final ProductDraftAi ai;
+    private final ProductDraftAiRegistry ais;
     private final AiDraftProperties properties;
     private final MediaService mediaService;
     private final MediaStorageService storage;
@@ -46,10 +47,10 @@ public class ProductDraftService {
     private final InventoryProperties inventory;
     private final DailyQuota quota = new DailyQuota();
 
-    public ProductDraftService(ProductDraftAi ai, AiDraftProperties properties, MediaService mediaService,
+    public ProductDraftService(ProductDraftAiRegistry ais, AiDraftProperties properties, MediaService mediaService,
                                MediaStorageService storage, CategoryRepository categories,
                                PlatformTransactionManager transactionManager, Clock clock, InventoryProperties inventory) {
-        this.ai = ai;
+        this.ais = ais;
         this.properties = properties;
         this.mediaService = mediaService;
         this.storage = storage;
@@ -61,13 +62,25 @@ public class ProductDraftService {
     }
 
     public boolean isEnabled() {
-        return ai.isEnabled();
+        return ais.isEnabled();
+    }
+
+    public AiDraftStatusResponse status() {
+        List<AiDraftStatusResponse.Provider> providers = new ArrayList<>();
+        for (AiProvider provider : ais.providers()) {
+            providers.add(new AiDraftStatusResponse.Provider(provider, provider.displayName(),
+                    ais.resolve(provider).map(ProductDraftAi::label).orElse(null)));
+        }
+        return new AiDraftStatusResponse(ais.isEnabled(), ais.defaultProvider().orElse(null), providers);
     }
 
     public ProductDraftResponse draft(ProductDraftRequest request) {
-        if (!ai.isEnabled()) {
+        if (!ais.isEnabled()) {
             throw new ServiceUnavailableException("AI product drafts are not set up on this server.");
         }
+        ProductDraftAi ai = ais.resolve(request.provider()).orElseThrow(() -> ValidationException.ofField("provider",
+                request.provider().displayName() + " is not set up on this server. Use one of " + ais.providers(),
+                "AiProvider"));
         List<String> mediaIds = List.copyOf(new LinkedHashSet<>(request.mediaAssetIds()));
         if (mediaIds.size() > properties.maxImages()) {
             throw ValidationException.ofField("mediaAssetIds", "Send at most " + properties.maxImages() + " photos",
@@ -95,7 +108,9 @@ public class ProductDraftService {
             answer = ai.generate(ProductDraftSchema.INSTRUCTIONS, userText(request, options), images,
                     ProductDraftSchema.schema());
         } catch (AiDraftException ex) {
-            throw translate(ex);
+            log.warn("AI product draft failed after {} ms using {}: {}", (System.nanoTime() - started) / 1_000_000,
+                    ai.label(), ex.getMessage());
+            throw translate(ex, ai.label());
         }
         log.info("AI product draft ready in {} ms using {} ({} photos)", (System.nanoTime() - started) / 1_000_000,
                 ai.label(), images.size());
@@ -135,15 +150,18 @@ public class ProductDraftService {
         return text.toString();
     }
 
-    private static RuntimeException translate(AiDraftException ex) {
+    private static RuntimeException translate(AiDraftException ex, String label) {
         return switch (ex.reason()) {
             case BUSY -> new TooManyRequestsException(ErrorCode.TOO_MANY_REQUESTS,
-                    "The AI service is busy or its free quota is used up. Try again in a minute.", Duration.ofMinutes(1));
+                    "The AI service (" + label + ") is busy or its quota is used up. Try again in a minute or pick "
+                            + "another AI.", Duration.ofMinutes(1));
             case BLOCKED -> ValidationException.ofField("mediaAssetIds",
                     "The AI service would not read these photos or notes. Try other photos.", "AiBlocked");
             case MISCONFIGURED -> new ServiceUnavailableException(
-                    "The AI service rejected the request. Check GEMINI_API_KEY and GEMINI_MODEL on the server.");
-            case UNAVAILABLE -> new ServiceUnavailableException("The AI service did not answer. Try again.");
+                    "The AI service (" + label + ") rejected the request. Check its API key, model and credits on "
+                            + "the server.");
+            case UNAVAILABLE -> new ServiceUnavailableException("The AI service (" + label + ") did not answer. Try "
+                    + "again or pick another AI.");
         };
     }
 

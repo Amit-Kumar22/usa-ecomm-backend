@@ -102,6 +102,9 @@ public class GeminiProductDraftAi implements ProductDraftAi {
         generation.put("responseJsonSchema", schema);
         generation.put("temperature", 0.2);
         generation.put("maxOutputTokens", 8192);
+        if (properties.thinkingLevel() != null && !properties.thinkingLevel().isBlank()) {
+            generation.put("thinkingConfig", Map.of("thinkingLevel", properties.thinkingLevel()));
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", instructions))));
         body.put("contents", List.of(Map.of("role", "user", "parts", parts)));

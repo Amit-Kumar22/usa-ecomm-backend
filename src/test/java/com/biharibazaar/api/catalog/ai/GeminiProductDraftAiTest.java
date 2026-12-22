@@ -33,7 +33,7 @@ class GeminiProductDraftAiTest {
     private final RestClient.Builder http = RestClient.builder().baseUrl(BASE);
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(http).build();
     private final GeminiProductDraftAi ai = new GeminiProductDraftAi(http.build(),
-            new AiDraftProperties.Gemini(KEY, "gemini-test", BASE, Duration.ofSeconds(1), Duration.ofSeconds(1)), json);
+            new AiDraftProperties.Gemini(KEY, "gemini-test", "low", BASE, Duration.ofSeconds(1), Duration.ofSeconds(1)), json);
 
     @Test
     void sendsPhotosNotesAndSchemaAndReadsTheJsonAnswer() {
@@ -45,6 +45,7 @@ class GeminiProductDraftAiTest {
                 .andExpect(jsonPath("$.contents[0].parts[1].inlineData.data").value("AQID"))
                 .andExpect(jsonPath("$.generationConfig.responseMimeType").value("application/json"))
                 .andExpect(jsonPath("$.generationConfig.responseJsonSchema.type").value("object"))
+                .andExpect(jsonPath("$.generationConfig.thinkingConfig.thinkingLevel").value("low"))
                 .andRespond(withSuccess("""
                         {"candidates":[{"finishReason":"STOP","content":{"parts":[
                           {"text":"thinking...","thought":true},

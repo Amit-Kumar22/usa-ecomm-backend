@@ -240,16 +240,24 @@ app:
   crypto:
     data-encryption-key: ${DATA_ENCRYPTION_KEY}
   ai-draft:
-    # NONE (off) or GEMINI. Gemini also needs GEMINI_API_KEY; without it drafts stay off.
+    # NONE (off), GEMINI or CLAUDE = the default AI. Every provider whose key is set can be picked per request.
     provider: ${AI_PROVIDER:NONE}
     daily-limit: ${AI_DRAFT_DAILY_LIMIT:100}
     max-images: 5
     gemini:
       api-key: ${GEMINI_API_KEY:}
       model: ${GEMINI_MODEL:gemini-3.6-flash}
+      thinking-level: ${GEMINI_THINKING_LEVEL:low}
       api-url: ${GEMINI_API_URL:https://generativelanguage.googleapis.com}
       connect-timeout: 10s
       read-timeout: 90s
+    claude:
+      api-key: ${CLAUDE_API_KEY:}
+      model: ${CLAUDE_MODEL:claude-opus-5-6}
+      api-url: ${CLAUDE_API_URL:https://api.anthropic.com}
+      effort: ${CLAUDE_EFFORT:low}
+      max-tokens: 16000
+      timeout: 120s
   inventory:
     business-time-zone: Asia/Kolkata
     min-remaining-shelf-life-days: ${INVENTORY_MIN_SHELF_LIFE_DAYS:30}

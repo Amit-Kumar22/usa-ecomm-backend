@@ -1,5 +1,6 @@
 package com.biharibazaar.api.catalog.dto;
 
+import com.biharibazaar.api.catalog.ai.AiProvider;
 import com.biharibazaar.api.catalog.domain.ProductType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -16,6 +17,9 @@ public record ProductDraftRequest(
         @Schema(example = "Banarasi silk lehenga, maroon with gold zari, sizes S M L XL, semi-stitched, dry clean only")
         @Size(max = 2000) String notes,
         @Schema(description = "Optional. When set, the draft is for this type; otherwise the AI decides", example = "APPAREL")
-        ProductType productType
+        ProductType productType,
+        @Schema(description = "Optional. Which AI fills the draft; one of `providers` from GET ai-draft. Empty uses "
+                + "the server default", example = "GEMINI")
+        AiProvider provider
 ) {
 }
