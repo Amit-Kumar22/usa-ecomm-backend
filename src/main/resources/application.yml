@@ -247,10 +247,13 @@ app:
     gemini:
       api-key: ${GEMINI_API_KEY:}
       model: ${GEMINI_MODEL:gemini-3.6-flash}
+      # Tried once when the main model is busy, fails or times out. Blank turns it off.
+      fallback-model: ${GEMINI_FALLBACK_MODEL:gemini-3.5-flash-lite}
       thinking-level: ${GEMINI_THINKING_LEVEL:low}
       api-url: ${GEMINI_API_URL:https://generativelanguage.googleapis.com}
       connect-timeout: 10s
-      read-timeout: 90s
+      # Per model call; with the backup model a draft can take up to twice this.
+      read-timeout: ${GEMINI_READ_TIMEOUT:45s}
     claude:
       api-key: ${CLAUDE_API_KEY:}
       model: ${CLAUDE_MODEL:claude-opus-5-6}

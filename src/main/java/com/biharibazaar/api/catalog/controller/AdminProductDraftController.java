@@ -43,7 +43,7 @@ public class AdminProductDraftController {
             description = "Upload the photos through the media API first, then send their ids with a few lines of "
                     + "notes, and optionally `provider` (GEMINI or CLAUDE). Returns suggestions for the product form; nothing is saved. Prices, cost, stock, weights "
                     + "and expiry are never suggested. For food, include a photo of the pack label so ingredients and "
-                    + "nutrition can be read. Can take up to a minute.")
+                    + "nutrition can be read. Usually 10-40 seconds; up to about 90 when the backup model is used.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Suggestions; check `warnings`"),
             @ApiResponse(responseCode = "400", description = "Validation failed (too many photos; the chosen AI is "

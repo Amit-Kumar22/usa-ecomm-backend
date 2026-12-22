@@ -28,7 +28,7 @@ class GeminiLiveCheckTest {
     @Test
     void theConfiguredModelAcceptsAPhotoAndAnswersWithTheSchema() throws IOException {
         String model = System.getenv().getOrDefault("GEMINI_MODEL", "gemini-3.6-flash");
-        AiDraftProperties.Gemini properties = new AiDraftProperties.Gemini(System.getenv("GEMINI_API_KEY"), model, "low",
+        AiDraftProperties.Gemini properties = new AiDraftProperties.Gemini(System.getenv("GEMINI_API_KEY"), model, null, "low",
                 "https://generativelanguage.googleapis.com", Duration.ofSeconds(10), Duration.ofSeconds(90));
         ObjectMapper json = new ObjectMapper();
         GeminiProductDraftAi ai = new GeminiProductDraftAi(RestClient.builder().baseUrl(properties.apiUrl()).build(),

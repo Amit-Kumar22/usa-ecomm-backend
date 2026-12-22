@@ -33,7 +33,7 @@ class GeminiProductDraftAiTest {
     private final RestClient.Builder http = RestClient.builder().baseUrl(BASE);
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(http).build();
     private final GeminiProductDraftAi ai = new GeminiProductDraftAi(http.build(),
-            new AiDraftProperties.Gemini(KEY, "gemini-test", "low", BASE, Duration.ofSeconds(1), Duration.ofSeconds(1)), json);
+            new AiDraftProperties.Gemini(KEY, "gemini-test", null, "low", BASE, Duration.ofSeconds(1), Duration.ofSeconds(1)), json);
 
     @Test
     void sendsPhotosNotesAndSchemaAndReadsTheJsonAnswer() {
@@ -110,6 +110,39 @@ class GeminiProductDraftAiTest {
                 "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"not json\"}]}}]}",
                 MediaType.APPLICATION_JSON));
         assertReason(AiDraftException.Reason.UNAVAILABLE);
+    }
+
+    @Test
+    void aBusyOrSlowMainModelFallsBackToTheBackupModelOnce() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
+        MockRestServiceServer backupServer = MockRestServiceServer.bindTo(builder).build();
+        GeminiProductDraftAi withBackup = new GeminiProductDraftAi(builder.build(), new AiDraftProperties.Gemini(KEY,
+                "gemini-test", "gemini-lite", "low", BASE, Duration.ofSeconds(1), Duration.ofSeconds(1)), json);
+        String lite = BASE + "/v1beta/models/gemini-lite:generateContent";
+        String answer = "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":"
+                + "\"{\\\"name\\\":\\\"Saree\\\"}\"}]}}]}";
+
+        backupServer.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        backupServer.expect(requestTo(lite)).andRespond(withSuccess(answer, MediaType.APPLICATION_JSON));
+        assertThat(withBackup.generate("rules", "notes", List.of(), Map.of()).path("name").asText()).isEqualTo("Saree");
+        assertThat(withBackup.label()).isEqualTo("gemini / gemini-test, backup gemini-lite");
+        backupServer.verify();
+
+        backupServer.reset();
+        backupServer.expect(requestTo(URL)).andRespond(withException(new java.net.SocketTimeoutException("slow")));
+        backupServer.expect(requestTo(lite)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        assertThatThrownBy(() -> withBackup.generate("rules", "notes", List.of(), Map.of()))
+                .isInstanceOfSatisfying(AiDraftException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(AiDraftException.Reason.BUSY));
+        backupServer.verify();
+
+        backupServer.reset();
+        backupServer.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> withBackup.generate("rules", "notes", List.of(), Map.of()))
+                .as("a key problem is not retried on the backup model")
+                .isInstanceOfSatisfying(AiDraftException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(AiDraftException.Reason.MISCONFIGURED));
+        backupServer.verify();
     }
 
     private void assertReason(AiDraftException.Reason reason) {

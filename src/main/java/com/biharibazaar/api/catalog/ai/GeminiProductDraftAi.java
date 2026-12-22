@@ -43,12 +43,31 @@ public class GeminiProductDraftAi implements ProductDraftAi {
 
     @Override
     public String label() {
-        return "gemini / " + properties.model();
+        return "gemini / " + properties.model() + (properties.hasFallback() ? ", backup " + properties.fallbackModel() : "");
     }
 
+    /**
+     * Tries the main model, then the fallback model once when the main one is busy, fails or times out.
+     */
     @Override
     public JsonNode generate(String instructions, String text, List<Image> images, Map<String, Object> schema) {
-        Answer answer = call(body(instructions, text, images, schema));
+        Map<String, Object> body = body(instructions, text, images, schema);
+        try {
+            return generate(properties.model(), body);
+        } catch (AiDraftException ex) {
+            boolean retryable = ex.reason() == AiDraftException.Reason.BUSY
+                    || ex.reason() == AiDraftException.Reason.UNAVAILABLE;
+            if (!retryable || !properties.hasFallback()) {
+                throw ex;
+            }
+            log.warn("Gemini model {} failed ({}); trying backup model {}", properties.model(), ex.getMessage(),
+                    properties.fallbackModel());
+            return generate(properties.fallbackModel(), body);
+        }
+    }
+
+    private JsonNode generate(String model, Map<String, Object> body) {
+        Answer answer = call(model, body);
         if (answer.status() / 100 != 2) {
             throw failure(answer);
         }
@@ -71,7 +90,7 @@ public class GeminiProductDraftAi implements ProductDraftAi {
             }
         }
         JsonNode usage = root.path("usageMetadata");
-        log.info("Gemini product draft: model={}, finish={}, promptTokens={}, outputTokens={}", properties.model(), finish,
+        log.info("Gemini product draft: model={}, finish={}, promptTokens={}, outputTokens={}", model, finish,
                 usage.path("promptTokenCount").asInt(-1), usage.path("candidatesTokenCount").asInt(-1));
         if (json.isEmpty()) {
             throw new AiDraftException(AiDraftException.Reason.UNAVAILABLE, "Empty answer (finish " + finish + ")");
@@ -112,9 +131,9 @@ public class GeminiProductDraftAi implements ProductDraftAi {
         return body;
     }
 
-    private Answer call(Map<String, Object> body) {
+    private Answer call(String model, Map<String, Object> body) {
         try {
-            return http.post().uri("/v1beta/models/{model}:generateContent", properties.model())
+            return http.post().uri("/v1beta/models/{model}:generateContent", model)
                     .header("x-goog-api-key", properties.apiKey())
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)

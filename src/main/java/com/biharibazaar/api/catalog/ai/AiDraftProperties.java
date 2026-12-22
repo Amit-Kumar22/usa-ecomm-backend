@@ -37,11 +37,13 @@ public record AiDraftProperties(
      *
      * @param apiKey from Google AI Studio; never logged
      * @param model         e.g. gemini-3.6-flash; must accept images and JSON-schema output
+     * @param fallbackModel tried once when the main model is busy, fails or times out; blank for none
      * @param thinkingLevel low, medium or high (lower answers faster); blank sends none
      */
     public record Gemini(
             String apiKey,
             @NotBlank String model,
+            String fallbackModel,
             String thinkingLevel,
             @NotBlank String apiUrl,
             @NotNull Duration connectTimeout,
@@ -52,9 +54,13 @@ public record AiDraftProperties(
             return apiKey != null && !apiKey.isBlank();
         }
 
+        public boolean hasFallback() {
+            return fallbackModel != null && !fallbackModel.isBlank() && !fallbackModel.equals(model);
+        }
+
         @Override
         public String toString() {
-            return "Gemini[model=" + model + ", apiUrl=" + apiUrl + ", apiKey=" + (isConfigured() ? "****" : "unset") + "]";
+            return "Gemini[model=" + model + ", fallbackModel=" + fallbackModel + ", apiUrl=" + apiUrl + ", apiKey=" + (isConfigured() ? "****" : "unset") + "]";
         }
     }
 

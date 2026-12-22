@@ -128,6 +128,8 @@ mvn test              # unit tests only, no Docker needed
 | `AI_PROVIDER` | no | all | Default AI for product drafts: `GEMINI` or `CLAUDE`. Default `NONE` (off) |
 | `GEMINI_API_KEY` | no | all | Google AI Studio key. Makes Gemini available for AI drafts |
 | `GEMINI_MODEL` | no | all | Gemini model that accepts images and JSON-schema output. Default `gemini-3.6-flash` |
+| `GEMINI_FALLBACK_MODEL` | no | all | Free backup model tried once when the main Gemini model is busy, fails or times out. Default `gemini-3.5-flash-lite`; blank turns it off |
+| `GEMINI_READ_TIMEOUT` | no | all | How long to wait for one Gemini answer before trying the backup. Default `45s` |
 | `GEMINI_THINKING_LEVEL` | no | all | `low`, `medium` or `high`; lower answers faster. Default `low`; blank sends none |
 | `CLAUDE_API_KEY` | no | all | Claude Console API key (paid, prepaid credits). Makes Claude available for AI drafts |
 | `CLAUDE_MODEL` | no | all | Claude model. Default `claude-opus-5-6` (needs 30-day data retention on the Console org) |
