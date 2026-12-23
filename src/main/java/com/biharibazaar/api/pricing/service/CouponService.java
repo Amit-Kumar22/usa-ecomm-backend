@@ -12,7 +12,15 @@ public interface CouponService {
      * @param lock keep the coupon locked until the transaction ends, so its usage limits cannot be exceeded
      * @throws com.biharibazaar.api.common.error.BusinessRuleException COUPON_NOT_APPLICABLE with the reason
      */
-    CouponDiscount evaluate(String code, Long userId, List<PricingLine> lines, boolean lock);
+    default CouponDiscount evaluate(String code, Long userId, List<PricingLine> lines, boolean lock) {
+        return evaluate(code, userId, lines, lines.stream().map(line -> Money.zero(line.total().currency())).toList(), lock);
+    }
+
+    /**
+     * @param priorDiscounts per line, already taken off before the coupon (combo savings); the coupon applies
+     *                       to what is left
+     */
+    CouponDiscount evaluate(String code, Long userId, List<PricingLine> lines, List<Money> priorDiscounts, boolean lock);
 
     /**
      * Records the use of a coupon by an order. Call it in the transaction that evaluated it with a lock.

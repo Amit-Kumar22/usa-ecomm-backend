@@ -11,6 +11,8 @@ import com.biharibazaar.api.cart.repository.CartRepository;
 import com.biharibazaar.api.catalog.dto.MoneyResponse;
 import com.biharibazaar.api.catalog.service.StorefrontCatalog;
 import com.biharibazaar.api.catalog.service.StorefrontVariant;
+import com.biharibazaar.api.pricing.service.ComboDiscountSource;
+import com.biharibazaar.api.pricing.service.PricingLine;
 import com.biharibazaar.api.common.error.BusinessRuleException;
 import com.biharibazaar.api.common.error.ErrorCode;
 import com.biharibazaar.api.common.error.NotFoundException;
@@ -55,10 +57,12 @@ public class CartServiceImpl implements CartService {
     private final CartProperties properties;
     private final Clock clock;
     private final TransactionTemplate writes;
+    private final ComboDiscountSource comboDiscounts;
 
     public CartServiceImpl(CartRepository cartRepository, CartStore store, StorefrontCatalog catalog,
                            StockAvailabilityService stock, UserLookup userLookup, TokenHasher tokenHasher,
-                           CartProperties properties, Clock clock, PlatformTransactionManager transactionManager) {
+                           CartProperties properties, Clock clock, PlatformTransactionManager transactionManager,
+                           ComboDiscountSource comboDiscounts) {
         this.cartRepository = cartRepository;
         this.store = store;
         this.catalog = catalog;
@@ -67,6 +71,7 @@ public class CartServiceImpl implements CartService {
         this.tokenHasher = tokenHasher;
         this.properties = properties;
         this.clock = clock;
+        this.comboDiscounts = comboDiscounts;
         this.writes = new TransactionTemplate(transactionManager);
         // REQUIRES_NEW because the merge also runs from an after-commit callback of the sign-in transaction.
         this.writes.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -248,11 +253,25 @@ public class CartServiceImpl implements CartService {
                     MoneyResponse.of(variant.compareAtPrice()), MoneyResponse.of(lineTotal),
                     CartLineCheck.maxQuantity(variant, available), issues));
         }
-        return new CartResponse(guestToken, items, count, MoneyResponse.of(subtotal), ready);
+        ComboDiscountSource.ComboDiscounts combos = comboDiscounts.apply(cart.getItems().stream()
+                .map(item -> variants.get(item.getVariantId()))
+                .filter(StorefrontVariant::purchasable)
+                .map(variant -> new PricingLine(variant.id(), variant.productId(), variant.categoryIds(), variant.hsCode(),
+                        quantityOf(cart, variant.id()), variant.regularPrice(), variant.price()))
+                .toList());
+        return new CartResponse(guestToken, items, count, MoneyResponse.of(subtotal), MoneyResponse.of(combos.total()),
+                combos.applied().stream().map(combo -> new CartResponse.Combo(combo.comboId(), combo.slug(), combo.name(),
+                        combo.sets(), MoneyResponse.of(combo.saving()))).toList(), ready);
+    }
+
+    private static int quantityOf(Cart cart, Long variantId) {
+        return cart.getItems().stream().filter(item -> item.getVariantId().equals(variantId))
+                .mapToInt(CartItem::getQuantity).sum();
     }
 
     private static CartResponse emptyCart(String guestToken) {
-        return new CartResponse(guestToken, List.of(), 0, MoneyResponse.of(Money.zero(Currencies.SELLING)), false);
+        return new CartResponse(guestToken, List.of(), 0, MoneyResponse.of(Money.zero(Currencies.SELLING)),
+                MoneyResponse.of(Money.zero(Currencies.SELLING)), List.of(), false);
     }
 
     private Optional<String> hash(String guestToken) {

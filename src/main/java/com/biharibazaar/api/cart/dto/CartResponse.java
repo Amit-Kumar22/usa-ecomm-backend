@@ -12,6 +12,14 @@ public record CartResponse(
         List<CartItemResponse> items,
         @Schema(description = "Total units", example = "3") int itemCount,
         @Schema(description = "Current prices; unavailable lines are not counted") MoneyResponse subtotal,
+        @Schema(description = "Saving from combo offers found in the cart, applied at checkout") MoneyResponse comboDiscount,
+        @Schema(description = "Combo offers found in the cart") List<Combo> combos,
         @Schema(description = "False when the cart is empty or a line has a blocking issue") boolean readyForCheckout
 ) {
+
+    @Schema(name = "CartCombo")
+    public record Combo(String comboId, @Schema(example = "chhath-puja-combo") String slug,
+                        @Schema(example = "Chhath Puja Combo") String name, @Schema(example = "1") int sets,
+                        MoneyResponse saving) {
+    }
 }

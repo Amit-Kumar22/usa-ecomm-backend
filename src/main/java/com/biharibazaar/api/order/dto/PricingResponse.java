@@ -3,11 +3,13 @@ package com.biharibazaar.api.order.dto;
 import com.biharibazaar.api.catalog.dto.MoneyResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(name = "PriceBreakdown", description = "USD. total = itemsSubtotal - itemDiscount - couponDiscount + shippingFee + "
+@Schema(name = "PriceBreakdown", description = "USD. total = itemsSubtotal - itemDiscount - comboDiscount - couponDiscount + "
+        + "shippingFee + "
         + "packagingFee + importDuties + customsFees + salesTax")
 public record PricingResponse(
         @Schema(description = "Goods at regular (compare-at) prices") MoneyResponse itemsSubtotal,
         MoneyResponse itemDiscount,
+        @Schema(description = "Saving from combo offers (buy-together deals)") MoneyResponse comboDiscount,
         MoneyResponse couponDiscount,
         MoneyResponse shippingFee,
         boolean freeShippingApplied,

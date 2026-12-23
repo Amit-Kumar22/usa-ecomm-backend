@@ -67,7 +67,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     private static final int EXPORT_PAGE = 500;
     private static final String[] EXPORT_COLUMNS = {"order_number", "placed_at_utc", "status", "payment_status",
             "customer_name", "customer_email", "ship_city", "ship_state", "ship_zip", "ship_country", "units", "currency",
-            "items_subtotal", "item_discount", "coupon_discount", "shipping", "packaging", "import_duties", "customs_fees",
+            "items_subtotal", "item_discount", "combo_discount", "coupon_discount", "shipping", "packaging", "import_duties", "customs_fees",
             "sales_tax", "total", "paid_at_utc", "shipped_at_utc", "delivered_at_utc"};
 
     private final LockRetryTemplate transactions;
@@ -171,7 +171,8 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                 CsvSafety.neutralize(user.getFullName()), CsvSafety.neutralize(user.getEmail()),
                 CsvSafety.neutralize(to.getCity()), to.getStateCode(), to.getZip(), to.getCountryCode(),
                 o.getItems().stream().mapToInt(OrderItem::getQuantity).sum(), o.getCurrency()));
-        LongStream.of(o.getItemsSubtotalMinor(), o.getItemDiscountMinor(), o.getCouponDiscountMinor(),
+        LongStream.of(o.getItemsSubtotalMinor(), o.getItemDiscountMinor(), o.getComboDiscountMinor(),
+                        o.getCouponDiscountMinor(),
                         o.getShippingFeeMinor(), o.getPackagingFeeMinor(), o.getImportDutiesMinor(), o.getCustomsFeesMinor(),
                         o.getSalesTaxMinor(), o.getTotalMinor())
                 .forEach(minor -> row.add(o.money(minor).toMajor().toPlainString()));

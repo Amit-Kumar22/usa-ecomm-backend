@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -30,7 +31,8 @@ public class CouponServiceImpl implements CouponService {
     private final Clock clock;
 
     @Override
-    public CouponDiscount evaluate(String code, Long userId, List<PricingLine> lines, boolean lock) {
+    public CouponDiscount evaluate(String code, Long userId, List<PricingLine> lines, List<Money> priorDiscounts,
+                                   boolean lock) {
         String normalized = normalize(code);
         Coupon coupon = (lock ? couponRepository.findByCodeForUpdate(normalized) : couponRepository.findByCode(normalized))
                 .filter(found -> found.isLive(Instant.now(clock)))
@@ -46,12 +48,14 @@ public class CouponServiceImpl implements CouponService {
         if (coupon.isFirstOrderOnly() && orderHistory.hasOrders(userId)) {
             throw notApplicable("This coupon is only for your first order.");
         }
-        Money goods = lines.stream().map(PricingLine::total).reduce(Money.zero(coupon.getCurrency()), Money::plus);
+        long[] remaining = IntStream.range(0, lines.size())
+                .mapToLong(i -> lines.get(i).total().minus(priorDiscounts.get(i)).amountMinor()).toArray();
+        Money goods = Money.ofMinor(Arrays.stream(remaining).sum(), coupon.getCurrency());
         if (goods.isLessThan(coupon.minOrderValue())) {
             throw notApplicable("This coupon needs an order of at least " + coupon.minOrderValue() + ".");
         }
-        long[] eligible = lines.stream()
-                .mapToLong(line -> coupon.appliesTo(line.productId(), line.categoryIds()) ? line.total().amountMinor() : 0)
+        long[] eligible = IntStream.range(0, lines.size())
+                .mapToLong(i -> coupon.appliesTo(lines.get(i).productId(), lines.get(i).categoryIds()) ? remaining[i] : 0)
                 .toArray();
         Money eligibleTotal = Money.ofMinor(Arrays.stream(eligible).sum(), coupon.getCurrency());
         if (!eligibleTotal.isPositive()) {

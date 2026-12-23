@@ -35,13 +35,15 @@ public class OrderViews {
 
     public CheckoutPreviewResponse preview(CheckoutQuote quote) {
         PriceBreakdown price = quote.price();
-        Money goods = price.itemsSubtotal().minus(price.itemDiscount()).minus(price.couponDiscount());
+        Money goods = price.itemsSubtotal().minus(price.itemDiscount()).minus(price.comboDiscount())
+                .minus(price.couponDiscount());
         List<OrderItemResponse> items = IntStream.range(0, quote.lines().size()).mapToObj(i -> {
             StorefrontVariant v = quote.lines().get(i).variant();
             PriceBreakdown.Line line = price.lines().get(i);
             return new OrderItemResponse(v.publicId(), v.productPublicId(), v.sku(), v.productName(), v.variantName(),
                     v.hsCode(), quote.lines().get(i).quantity(), MoneyResponse.of(v.regularPrice()),
-                    MoneyResponse.of(v.price()), MoneyResponse.of(line.couponDiscount()), MoneyResponse.of(line.net()),
+                    MoneyResponse.of(v.price()), MoneyResponse.of(line.comboDiscount()),
+                    MoneyResponse.of(line.couponDiscount()), MoneyResponse.of(line.net()),
                     line.dutyRatePercent(), MoneyResponse.of(line.importDuty()));
         }).toList();
         List<CheckoutPreviewResponse.ShippingOption> options = quote.options().stream()
@@ -52,8 +54,10 @@ public class OrderViews {
         return new CheckoutPreviewResponse(items, address(ShippingAddress.copyOf(quote.address())),
                 quote.shipping().serviceLevel(), estimate(quote.shipping()), options,
                 price.coupon() == null ? null : price.coupon().code(),
+                price.combos().stream().map(combo -> new CheckoutPreviewResponse.AppliedCombo(combo.comboId(),
+                        combo.slug(), combo.name(), combo.sets(), MoneyResponse.of(combo.saving()))).toList(),
                 new PricingResponse(MoneyResponse.of(price.itemsSubtotal()), MoneyResponse.of(price.itemDiscount()),
-                        MoneyResponse.of(price.couponDiscount()), MoneyResponse.of(price.shippingFee()),
+                        MoneyResponse.of(price.comboDiscount()), MoneyResponse.of(price.couponDiscount()), MoneyResponse.of(price.shippingFee()),
                         price.freeShippingApplied(), MoneyResponse.of(price.packagingFee()),
                         MoneyResponse.of(price.importDuties()), MoneyResponse.of(price.customsFees()),
                         MoneyResponse.of(price.salesTax()), MoneyResponse.of(price.total())),
@@ -67,6 +71,7 @@ public class OrderViews {
                 .map(item -> new OrderItemResponse(item.getVariantPublicId(), item.getProductPublicId(), item.getSku(),
                         item.getProductName(), item.getVariantName(), item.getHsCode(), item.getQuantity(),
                         money(o, item.getRegularUnitPriceMinor()), money(o, item.getUnitPriceMinor()),
+                        money(o, item.getComboDiscountMinor()),
                         money(o, item.getCouponDiscountMinor()), money(o, item.getNetAmountMinor()),
                         item.getDutyRatePercent(), money(o, item.getImportDutyMinor())))
                 .toList();
@@ -80,7 +85,7 @@ public class OrderViews {
                 DeliveryEstimateResponse.of(o.getDeliveryMinBusinessDays(), o.getDeliveryMaxBusinessDays()),
                 o.getCouponCode(),
                 new PricingResponse(money(o, o.getItemsSubtotalMinor()), money(o, o.getItemDiscountMinor()),
-                        money(o, o.getCouponDiscountMinor()), money(o, o.getShippingFeeMinor()), o.isFreeShippingApplied(),
+                        money(o, o.getComboDiscountMinor()), money(o, o.getCouponDiscountMinor()), money(o, o.getShippingFeeMinor()), o.isFreeShippingApplied(),
                         money(o, o.getPackagingFeeMinor()), money(o, o.getImportDutiesMinor()),
                         money(o, o.getCustomsFeesMinor()), money(o, o.getSalesTaxMinor()), money(o, o.getTotalMinor())),
                 new ParcelResponse(o.getItemsWeightG(), o.getBoxWeightG(), o.getVolumetricWeightG(),

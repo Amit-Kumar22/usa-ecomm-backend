@@ -72,6 +72,9 @@ public class CustomerOrder extends BaseEntity {
     @Column(name = "item_discount_minor", nullable = false, updatable = false)
     private long itemDiscountMinor;
 
+    @Column(name = "combo_discount_minor", nullable = false, updatable = false)
+    private long comboDiscountMinor;
+
     @Column(name = "coupon_discount_minor", nullable = false, updatable = false)
     private long couponDiscountMinor;
 
@@ -192,6 +195,7 @@ public class CustomerOrder extends BaseEntity {
         this.currency = price.total().currency();
         this.itemsSubtotalMinor = price.itemsSubtotal().amountMinor();
         this.itemDiscountMinor = price.itemDiscount().amountMinor();
+        this.comboDiscountMinor = price.comboDiscount().amountMinor();
         this.couponDiscountMinor = price.couponDiscount().amountMinor();
         this.shippingFeeMinor = price.shippingFee().amountMinor();
         this.packagingFeeMinor = price.packagingFee().amountMinor();

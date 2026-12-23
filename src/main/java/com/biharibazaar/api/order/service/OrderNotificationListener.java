@@ -90,7 +90,7 @@ public class OrderNotificationListener {
                 .map(item -> new OrderEmail.Item(item.getProductName() + " (" + item.getVariantName() + ")",
                         item.getQuantity(), order.money(item.getUnitPriceMinor()).times(item.getQuantity()).toString()))
                 .toList(),
-                List.of(new OrderEmail.Amount("Discount", order.money(-order.getCouponDiscountMinor()).toString()),
+                List.of(new OrderEmail.Amount("Discount", order.money(-order.getComboDiscountMinor() - order.getCouponDiscountMinor()).toString()),
                         new OrderEmail.Amount("Shipping", order.money(order.getShippingFeeMinor()).toString()),
                         new OrderEmail.Amount("Packaging", order.money(order.getPackagingFeeMinor()).toString()),
                         new OrderEmail.Amount("Import duties and customs fees",

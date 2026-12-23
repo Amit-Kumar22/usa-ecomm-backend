@@ -12,6 +12,7 @@ import com.biharibazaar.api.pricing.repository.CouponRepository;
 import com.biharibazaar.api.pricing.repository.CustomsFeeSettingRepository;
 import com.biharibazaar.api.pricing.repository.DutyRateRepository;
 import com.biharibazaar.api.pricing.repository.SalesTaxRuleRepository;
+import com.biharibazaar.api.pricing.service.ComboDiscountSource;
 import com.biharibazaar.api.pricing.service.ConfiguredDutyCalculator;
 import com.biharibazaar.api.pricing.service.CouponServiceImpl;
 import com.biharibazaar.api.pricing.service.PricingLine;
@@ -53,8 +54,10 @@ class PricingFixture {
     final CouponServiceImpl couponService = new CouponServiceImpl(coupons, redemptions, userId -> hasOrders,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
+    ComboDiscountSource combos = ComboDiscountSource.none();
+
     PricingServiceImpl pricing(String packagingFee, String freeShippingThreshold) {
-        return new PricingServiceImpl(couponService, new ConfiguredDutyCalculator(dutyRates, customsFees),
+        return new PricingServiceImpl(couponService, combos, new ConfiguredDutyCalculator(dutyRates, customsFees),
                 new StateRuleSalesTaxCalculator(taxRules), new PricingProperties(new BigDecimal(packagingFee),
                 freeShippingThreshold == null ? null : new BigDecimal(freeShippingThreshold), Set.of(ServiceLevel.STANDARD)),
                 storeSettings(freeShippingThreshold));

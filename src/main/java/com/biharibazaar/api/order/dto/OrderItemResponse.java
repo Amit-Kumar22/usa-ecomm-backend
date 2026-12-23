@@ -16,6 +16,7 @@ public record OrderItemResponse(
         @Schema(example = "2") int quantity,
         MoneyResponse regularUnitPrice,
         MoneyResponse unitPrice,
+        @Schema(description = "This line's share of combo savings") MoneyResponse comboDiscount,
         MoneyResponse couponDiscount,
         @Schema(description = "Line value after all discounts") MoneyResponse netAmount,
         @Schema(example = "12.5") BigDecimal dutyRatePercent,

@@ -95,7 +95,7 @@ public class ReportServiceImpl implements ReportService {
                 .column("coupon", "Coupon", ColumnType.TEXT)
                 .summed("itemsSubtotal", "Items at regular price" + USD, ColumnType.MONEY)
                 .summed("itemDiscount", "Sale discount" + USD, ColumnType.MONEY)
-                .summed("couponDiscount", "Coupon discount" + USD, ColumnType.MONEY)
+                .summed("couponDiscount", "Coupon and combo discount" + USD, ColumnType.MONEY)
                 .summed("shipping", "Shipping" + USD, ColumnType.MONEY)
                 .summed("packaging", "Packaging" + USD, ColumnType.MONEY)
                 .summed("importDuties", "Import duties" + USD, ColumnType.MONEY)
@@ -122,7 +122,7 @@ public class ReportServiceImpl implements ReportService {
                 .summed("orders", "Orders", ColumnType.INTEGER)
                 .summed("units", "Units", ColumnType.INTEGER)
                 .summed("gross", "Sales at selling price" + USD, ColumnType.MONEY)
-                .summed("couponDiscount", "Coupon discount" + USD, ColumnType.MONEY)
+                .summed("couponDiscount", "Coupon and combo discount" + USD, ColumnType.MONEY)
                 .summed("net", "Net sales" + USD, ColumnType.MONEY)
                 .note("Goods only: shipping, duties and tax are in the sales report.");
         for (ReportQueries.ProductSalesRow r : limited(queries.productSales(period, limit()))) {

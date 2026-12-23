@@ -62,6 +62,9 @@ public class PdfDocuments {
             PdfPTable totals = totals();
             total(totals, "Items", order.money(order.getItemsSubtotalMinor()));
             total(totals, "Item discount", order.money(order.getItemDiscountMinor()).negate());
+            if (order.getComboDiscountMinor() > 0) {
+                total(totals, "Combo discount", order.money(order.getComboDiscountMinor()).negate());
+            }
             total(totals, "Coupon discount", order.money(order.getCouponDiscountMinor()).negate());
             total(totals, "Shipping", order.money(order.getShippingFeeMinor()));
             total(totals, "Packaging", order.money(order.getPackagingFeeMinor()));

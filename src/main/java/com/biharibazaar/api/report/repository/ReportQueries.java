@@ -29,7 +29,8 @@ public class ReportQueries {
     public List<SalesRow> sales(ReportPeriod period, int limit) {
         String sql = """
                 SELECT o.order_number, o.paid_at, o.status, o.payment_status, o.ship_state_code, o.coupon_code,
-                       o.items_subtotal_minor, o.item_discount_minor, o.coupon_discount_minor, o.shipping_fee_minor,
+                       o.items_subtotal_minor, o.item_discount_minor,
+                       o.coupon_discount_minor + o.combo_discount_minor AS coupon_discount_minor, o.shipping_fee_minor,
                        o.packaging_fee_minor, o.import_duties_minor, o.customs_fees_minor, o.sales_tax_minor,
                        o.total_minor,
                        (SELECT COALESCE(SUM(r.amount_minor), 0) FROM refunds r
@@ -51,7 +52,7 @@ public class ReportQueries {
                 SELECT oi.sku, MIN(oi.product_name) AS product_name, MIN(oi.variant_name) AS variant_name,
                        COUNT(DISTINCT oi.order_id) AS orders, SUM(oi.quantity) AS units,
                        SUM(oi.unit_price_minor * oi.quantity) AS gross_minor,
-                       SUM(oi.coupon_discount_minor) AS coupon_minor, SUM(oi.net_amount_minor) AS net_minor
+                       SUM(oi.coupon_discount_minor + oi.combo_discount_minor) AS coupon_minor, SUM(oi.net_amount_minor) AS net_minor
                 FROM orders o JOIN order_items oi ON oi.order_id = o.id
                 WHERE %s
                 GROUP BY oi.sku

@@ -64,6 +64,9 @@ public class OrderItem extends BaseEntity {
     @Column(name = "unit_price_minor", nullable = false, updatable = false)
     private long unitPriceMinor;
 
+    @Column(name = "combo_discount_minor", nullable = false, updatable = false)
+    private long comboDiscountMinor;
+
     @Column(name = "coupon_discount_minor", nullable = false, updatable = false)
     private long couponDiscountMinor;
 
@@ -112,6 +115,7 @@ public class OrderItem extends BaseEntity {
         this.quantity = quantity;
         this.regularUnitPriceMinor = variant.regularPrice().amountMinor();
         this.unitPriceMinor = variant.price().amountMinor();
+        this.comboDiscountMinor = price.comboDiscount().amountMinor();
         this.couponDiscountMinor = price.couponDiscount().amountMinor();
         this.netAmountMinor = price.net().amountMinor();
         this.dutyRatePercent = price.dutyRatePercent();
