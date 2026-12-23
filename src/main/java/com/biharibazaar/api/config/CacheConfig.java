@@ -22,6 +22,7 @@ public class CacheConfig {
     public static final String PRODUCT_DETAIL = "catalog.productDetail";
     public static final String RELATED_PRODUCTS = "catalog.relatedProducts";
     public static final String HOME_FEED = "catalog.homeFeed";
+    public static final String BOUGHT_TOGETHER = "catalog.boughtTogether";
 
     @Bean
     public CacheManager cacheManager() {
@@ -33,6 +34,8 @@ public class CacheConfig {
                 Caffeine.newBuilder().maximumSize(5_000).expireAfterWrite(Duration.ofMinutes(30)).build());
         manager.registerCustomCache(RELATED_PRODUCTS,
                 Caffeine.newBuilder().maximumSize(5_000).expireAfterWrite(Duration.ofMinutes(30)).build());
+        manager.registerCustomCache(BOUGHT_TOGETHER,
+                Caffeine.newBuilder().maximumSize(5_000).expireAfterWrite(Duration.ofHours(1)).build());
         manager.registerCustomCache(HOME_FEED,
                 Caffeine.newBuilder().maximumSize(1).expireAfterWrite(Duration.ofMinutes(2)).build());
         return manager;

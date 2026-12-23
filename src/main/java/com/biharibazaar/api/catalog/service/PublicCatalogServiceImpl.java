@@ -69,6 +69,7 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
     private final StockAvailabilityService stockAvailabilityService;
     private final CatalogMapper mapper;
     private final ProductRatingSource ratings;
+    private final PurchaseAffinitySource affinity;
     private final CacheManager cacheManager;
     private final Clock clock;
 
@@ -166,6 +167,19 @@ public class PublicCatalogServiceImpl implements PublicCatalogService {
             throw NotFoundException.of("Product", slug);
         }
         return summaries(related.ids());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductSummaryResponse> boughtTogether(String slug) {
+        RelatedIds together = cached(CacheConfig.BOUGHT_TOGETHER, slug, () -> {
+            Product product = visibleProduct(slug);
+            return product == null ? null : new RelatedIds(affinity.boughtWith(product.getId(), RELATED_LIMIT));
+        });
+        if (together == null) {
+            throw NotFoundException.of("Product", slug);
+        }
+        return summaries(together.ids());
     }
 
     @Override

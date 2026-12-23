@@ -25,5 +25,10 @@ public interface PublicCatalogService {
 
     List<ProductSummaryResponse> relatedProducts(String slug);
 
+    /**
+     * Products often bought with this one, from paid orders. May be empty for new products.
+     */
+    List<ProductSummaryResponse> boughtTogether(String slug);
+
     HomeFeedResponse homeFeed();
 }

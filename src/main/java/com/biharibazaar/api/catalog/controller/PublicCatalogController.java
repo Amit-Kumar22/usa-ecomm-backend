@@ -90,4 +90,16 @@ public class PublicCatalogController {
     public List<ProductSummaryResponse> related(@PathVariable String slug) {
         return catalogService.relatedProducts(slug);
     }
+
+    @Operation(summary = "Frequently bought together",
+            description = "Up to 8 products found most often in paid orders with this one. Updated hourly. Empty for "
+                    + "products nobody has bought yet: show /related instead.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Products, most often bought together first"),
+            @ApiResponse(responseCode = "404", description = "No such active product")
+    })
+    @GetMapping("/products/{slug}/bought-together")
+    public List<ProductSummaryResponse> boughtTogether(@PathVariable String slug) {
+        return catalogService.boughtTogether(slug);
+    }
 }
