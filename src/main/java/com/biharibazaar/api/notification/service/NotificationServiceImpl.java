@@ -257,6 +257,29 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    public void sendReturnUpdate(Recipient recipient, ReturnUpdate update) {
+        String title = switch (update.step()) {
+            case "REQUESTED" -> "We got your return request";
+            case "APPROVED" -> "Your return is approved";
+            case "REJECTED" -> "About your return request";
+            case "LABEL" -> "Your return label is ready";
+            default -> "Your return is refunded";
+        };
+        Map<String, Object> model = new java.util.HashMap<>();
+        model.put("title", title);
+        model.put("message", update.message());
+        model.put("note", update.note() == null ? "" : update.note());
+        model.put("orderNumber", update.orderNumber());
+        model.put("orderUrl", links.order(update.orderId()));
+        queue.enqueue(recipient, Message.of(NotificationTemplate.RETURN_UPDATE, "RETURN:" + update.returnId() + ":"
+                        + update.step())
+                .email(title + " (order " + update.orderNumber() + ")", "email/return-update", model)
+                .push(title, update.message(), data("RETURN_UPDATE", "orderId", update.orderId()))
+                .inApp(title, update.message(), links.orderPath(update.orderId()), InAppReference.ORDER, update.orderId())
+                .build());
+    }
+
+    @Override
     public void sendGiftCard(Recipient recipient, GiftCardDelivery card) {
         Map<String, Object> model = new java.util.HashMap<>();
         model.put("code", card.code());

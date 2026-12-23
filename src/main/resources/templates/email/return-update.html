@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p><strong th:text="${title}">Your return is approved</strong></p>
+    <p th:text="${message}">We will refund you once the items reach us.</p>
+    <p th:if="${note != ''}" style="font-style:italic;" th:text="${note}">Please pack the items in the original box.</p>
+    <p>Order <span th:text="${orderNumber}">BB-12345</span></p>
+    <p style="margin:28px 0;"><a th:href="${orderUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">See your order</a></p>
+</th:block>
+</body>
+</html>

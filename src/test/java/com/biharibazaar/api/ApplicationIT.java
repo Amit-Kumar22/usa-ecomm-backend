@@ -43,7 +43,7 @@ class ApplicationIT extends AbstractIntegrationTest {
     @Test
     void contextLoadsAndAppliesMigrations() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("19");
     }
 
     @Test

@@ -68,6 +68,9 @@ public interface NotificationService {
      */
     void sendGiftCard(Recipient recipient, GiftCardDelivery card);
 
+    /** A return changed: requested, approved, rejected, label ready or refunded. */
+    void sendReturnUpdate(Recipient recipient, ReturnUpdate update);
+
     /**
      * A product the customer watches got cheaper.
      */
@@ -144,6 +147,13 @@ public interface NotificationService {
      */
     record ReviewModeration(String reviewId, String productId, String slug, String productName, boolean approved,
                             String reason, Instant moderatedAt) {
+    }
+
+    /**
+     * @param step    REQUESTED, APPROVED, REJECTED, LABEL or REFUNDED
+     * @param message one or two sentences for the customer
+     */
+    record ReturnUpdate(String returnId, String orderId, String orderNumber, String step, String message, String note) {
     }
 
     record GiftCardDelivery(String cardId, String code, String amount, String senderName, String message,
