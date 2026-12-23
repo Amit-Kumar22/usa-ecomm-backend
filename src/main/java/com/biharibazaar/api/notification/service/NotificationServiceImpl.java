@@ -257,6 +257,21 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    public void sendGiftCard(Recipient recipient, GiftCardDelivery card) {
+        Map<String, Object> model = new java.util.HashMap<>();
+        model.put("code", card.code());
+        model.put("amount", card.amount());
+        model.put("senderName", card.senderName() == null ? "" : card.senderName());
+        model.put("message", card.message() == null ? "" : card.message());
+        model.put("expiresOn", card.expiresAt() == null ? "" : card.expiresAt().toString().substring(0, 10));
+        model.put("shopUrl", properties.storefrontUrl());
+        String from = card.senderName() == null ? "You have" : card.senderName() + " sent you";
+        queue.enqueue(recipient, Message.of(NotificationTemplate.GIFT_CARD, "GIFT_CARD:" + card.cardId())
+                .email(from + " a " + card.amount() + " " + brand() + " gift card", "email/gift-card", model)
+                .build());
+    }
+
+    @Override
     public void sendPriceDrop(Recipient recipient, PriceDrop alert) {
         String body = alert.productName() + " (" + alert.variantName() + ") is now " + alert.newPrice() + ", down from "
                 + alert.oldPrice() + ".";

@@ -36,6 +36,7 @@ public class PaymentEventProcessor {
     private final PaymentGateway gateway;
     private final LockRetryTemplate transactions;
     private final Clock clock;
+    private final java.util.List<ExternalPaymentHandler> externalHandlers;
 
     @Async(AsyncConfig.PAYMENT_EVENT_EXECUTOR)
     public void processAsync(Long eventId) {
@@ -77,6 +78,12 @@ public class PaymentEventProcessor {
     }
 
     private void handle(GatewayEvent event) {
+        for (ExternalPaymentHandler external : externalHandlers) {
+            if (external.owns(event)) {
+                external.handle(event);
+                return;
+            }
+        }
         switch (event.type()) {
             case ORDER_APPROVED -> {
                 Long paymentId = requirePayment(event);

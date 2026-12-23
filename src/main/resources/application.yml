@@ -365,6 +365,11 @@ app:
     enabled: true
     max-tracked-clients: 100000
     rules:
+      - name: gift-card-codes
+        methods: [POST]
+        patterns: [/api/v1/me/gift-cards/redeem, /api/v1/me/gift-cards/check]
+        capacity: 10
+        period: 10m
       - name: auth-login
         methods: [POST]
         patterns: [/api/v1/auth/login, /api/v1/auth/google]

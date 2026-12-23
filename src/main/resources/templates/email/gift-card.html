@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p th:if="${senderName != ''}"><strong th:text="${senderName}">Asha</strong> sent you a gift card worth
+        <strong th:text="${amount}">$50.00</strong>.</p>
+    <p th:if="${senderName == ''}">Here is your gift card worth <strong th:text="${amount}">$50.00</strong>.</p>
+    <p th:if="${message != ''}" style="font-style:italic;" th:text="${message}">Happy Chhath!</p>
+    <p style="font-size:22px;letter-spacing:2px;font-weight:bold;margin:24px 0;" th:text="${code}">ABCD-EFGH-JKLM-NPQR</p>
+    <p>Sign in, open <em>My account → Gift cards</em> and enter the code. Its value goes to your store credit and is
+        used at checkout.</p>
+    <p th:if="${expiresOn != ''}">Use it by <span th:text="${expiresOn}">2027-12-31</span>.</p>
+    <p style="margin:28px 0;"><a th:href="${shopUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">Start shopping</a></p>
+    <p style="font-size:13px;color:#777777;">Keep this code private: anyone with it can use it.</p>
+</th:block>
+</body>
+</html>

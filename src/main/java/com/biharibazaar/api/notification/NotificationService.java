@@ -64,6 +64,11 @@ public interface NotificationService {
     void sendBackInStock(Recipient recipient, BackInStock alert);
 
     /**
+     * Sends a gift card code to its recipient. The code is a secret: it is stored encrypted and never logged.
+     */
+    void sendGiftCard(Recipient recipient, GiftCardDelivery card);
+
+    /**
      * A product the customer watches got cheaper.
      */
     void sendPriceDrop(Recipient recipient, PriceDrop alert);
@@ -139,6 +144,10 @@ public interface NotificationService {
      */
     record ReviewModeration(String reviewId, String productId, String slug, String productName, boolean approved,
                             String reason, Instant moderatedAt) {
+    }
+
+    record GiftCardDelivery(String cardId, String code, String amount, String senderName, String message,
+                            Instant expiresAt) {
     }
 
     record PriceDrop(String alertId, Instant notifiedAt, String productId, String slug, String productName,
