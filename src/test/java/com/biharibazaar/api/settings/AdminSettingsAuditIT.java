@@ -93,7 +93,7 @@ class AdminSettingsAuditIT extends AbstractIntegrationTest {
         ok(api.put("/api/v1/admin/pages/terms", page(false), admin));
         assertThat(api.get("/api/v1/public/pages/terms", null).status()).isEqualTo(404);
         JsonNode list = ok(api.get("/api/v1/admin/pages", admin)).json();
-        assertThat(list).hasSize(5);
+        assertThat(list).hasSize(9);
 
         JsonNode published = ok(api.put("/api/v1/admin/pages/terms", page(true), admin)).json();
         assertThat(published.path("publishedAt").isNull()).isFalse();

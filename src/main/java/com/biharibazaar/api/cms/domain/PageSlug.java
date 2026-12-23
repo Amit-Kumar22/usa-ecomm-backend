@@ -11,7 +11,11 @@ public enum PageSlug {
     SHIPPING_POLICY("shipping-policy", "Shipping policy"),
     REFUND_POLICY("refund-policy", "Refund policy"),
     PRIVACY_POLICY("privacy-policy", "Privacy policy"),
-    TERMS("terms", "Terms of service");
+    TERMS("terms", "Terms of service"),
+    FAQ("faq", "Frequently asked questions"),
+    SIZE_GUIDE("size-guide", "Size guide"),
+    RETURNS_AND_EXCHANGES("returns-and-exchanges", "Returns and exchanges"),
+    CONTACT("contact", "Contact us");
 
     private final String slug;
     private final String defaultTitle;
