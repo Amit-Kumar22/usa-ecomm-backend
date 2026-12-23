@@ -68,6 +68,11 @@ public interface NotificationService {
      */
     void sendAbandonedCart(Recipient recipient, AbandonedCart cart);
 
+    /**
+     * The store answered the customer's product question.
+     */
+    void sendQuestionAnswered(Recipient recipient, QuestionAnswered answer);
+
     void sendReviewModerated(Recipient recipient, ReviewModeration moderation);
 
     // ---------------------------------------------------------------- staff
@@ -129,5 +134,8 @@ public interface NotificationService {
      */
     record ReviewModeration(String reviewId, String productId, String slug, String productName, boolean approved,
                             String reason, Instant moderatedAt) {
+    }
+
+    record QuestionAnswered(String questionId, String productId, String slug, String productName, Instant answeredAt) {
     }
 }

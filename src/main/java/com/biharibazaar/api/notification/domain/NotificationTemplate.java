@@ -24,6 +24,7 @@ public enum NotificationTemplate {
     BACK_IN_STOCK(NotificationCategory.TRANSACTIONAL),
     REVIEW_APPROVED(NotificationCategory.TRANSACTIONAL),
     REVIEW_REJECTED(NotificationCategory.TRANSACTIONAL),
+    QUESTION_ANSWERED(NotificationCategory.TRANSACTIONAL),
     ABANDONED_CART(NotificationCategory.MARKETING),
     ORDER_REVIEW_ALERT(NotificationCategory.STAFF),
     INVENTORY_ALERT(NotificationCategory.STAFF);

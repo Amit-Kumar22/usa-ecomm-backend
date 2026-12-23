@@ -44,6 +44,10 @@ public class ProductReview extends BaseEntity {
     @Column(name = "author_name", nullable = false, length = 80)
     private String authorName;
 
+    /** Kept up to date by {@code ReviewVoteService}; never written through the entity. */
+    @Column(name = "helpful_count", nullable = false, insertable = false, updatable = false)
+    private int helpfulCount;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 16)

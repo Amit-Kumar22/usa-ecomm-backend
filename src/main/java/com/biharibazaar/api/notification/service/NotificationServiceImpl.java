@@ -256,6 +256,17 @@ public class NotificationServiceImpl implements NotificationService {
                 .build());
     }
 
+    @Override
+    public void sendQuestionAnswered(Recipient recipient, QuestionAnswered answer) {
+        String title = "Your question was answered";
+        String body = "We answered your question about " + answer.productName() + ".";
+        queue.enqueue(recipient, Message.of(NotificationTemplate.QUESTION_ANSWERED, "QUESTION_ANSWERED:"
+                        + answer.questionId() + ":" + answer.answeredAt().toEpochMilli())
+                .push(title, body, data("QUESTION_ANSWERED", "productId", answer.productId()))
+                .inApp(title, body, links.productPath(answer.slug()), InAppReference.PRODUCT, answer.productId())
+                .build());
+    }
+
     // ---------------------------------------------------------------- staff
 
     @Override

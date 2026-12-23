@@ -15,6 +15,7 @@ public record PublicReviewResponse(
         @Schema(description = "Always true: only customers who received the product can review it")
         boolean verifiedPurchase,
         List<ReviewPhotoResponse> photos,
+        @Schema(description = "Customers who found this review helpful", example = "3") int helpfulCount,
         Instant submittedAt
 ) {
 }

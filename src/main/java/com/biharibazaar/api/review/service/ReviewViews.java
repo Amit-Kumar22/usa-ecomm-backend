@@ -35,7 +35,8 @@ class ReviewViews {
 
     PublicReviewResponse publicView(ProductReview review, List<ProductReviewPhoto> photos) {
         return new PublicReviewResponse(review.getPublicId(), review.getRating(), review.getTitle(), review.getBody(),
-                review.getAuthorName(), true, photoViews(photos, PUBLIC_PHOTO_PATH), review.getSubmittedAt());
+                review.getAuthorName(), true, photoViews(photos, PUBLIC_PHOTO_PATH), review.getHelpfulCount(),
+                review.getSubmittedAt());
     }
 
     MyReviewResponse myView(ProductReview review, Product product, List<ProductReviewPhoto> photos) {
@@ -50,18 +51,7 @@ class ReviewViews {
                 .map(photo -> new ReviewPhotoResponse(photo.getPublicId(), path + photo.getPublicId())).toList();
     }
 
-    /**
-     * "Asha Kumari" becomes "Asha K."; the full name is never published.
-     */
     static String authorName(String fullName) {
-        if (fullName == null || fullName.isBlank()) {
-            return "Customer";
-        }
-        String[] parts = fullName.strip().split("\\s+");
-        String first = parts[0].length() > 40 ? parts[0].substring(0, 40) : parts[0];
-        if (parts.length == 1) {
-            return first;
-        }
-        return first + " " + parts[parts.length - 1].substring(0, 1).toUpperCase() + ".";
+        return com.biharibazaar.api.common.text.PublicNames.shortName(fullName);
     }
 }

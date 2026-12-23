@@ -19,6 +19,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import com.biharibazaar.api.review.service.ReviewVoteService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -53,6 +54,7 @@ import java.util.List;
 public class ReviewController {
 
     private final ReviewService service;
+    private final ReviewVoteService votes;
 
     @Operation(summary = "List my reviews", description = "Every status, newest first")
     @ApiResponse(responseCode = "200", description = "A page of reviews")
@@ -140,5 +142,36 @@ public class ReviewController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String reviewId) {
         service.delete(CurrentUser.publicId(), reviewId);
+    }
+
+    @Operation(summary = "Mark a review as helpful", description = "Approved reviews of others only. Repeating it changes "
+            + "nothing. The public review shows helpfulCount")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Counted"),
+            @ApiResponse(responseCode = "404", description = "No such public review"),
+            @ApiResponse(responseCode = "422", description = "Your own review")
+    })
+    @PutMapping("/helpful-reviews/{reviewId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markHelpful(@PathVariable String reviewId) {
+        votes.markHelpful(CurrentUser.publicId(), reviewId);
+    }
+
+    @Operation(summary = "Take back my helpful vote", description = "Does nothing when there was no vote")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Removed"),
+            @ApiResponse(responseCode = "404", description = "No such public review")
+    })
+    @DeleteMapping("/helpful-reviews/{reviewId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmarkHelpful(@PathVariable String reviewId) {
+        votes.unmarkHelpful(CurrentUser.publicId(), reviewId);
+    }
+
+    @Operation(summary = "Reviews of a product I found helpful", description = "Review ids, to show the button as pressed")
+    @ApiResponse(responseCode = "200", description = "Review ids")
+    @GetMapping("/helpful-reviews")
+    public List<String> myHelpful(@Parameter(description = "Product slug") @RequestParam String product) {
+        return votes.myHelpfulReviewIds(CurrentUser.publicId(), product);
     }
 }
