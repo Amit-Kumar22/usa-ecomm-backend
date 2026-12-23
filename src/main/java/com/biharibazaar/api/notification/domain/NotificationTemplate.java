@@ -22,6 +22,7 @@ public enum NotificationTemplate {
     REFUND_ISSUED(NotificationCategory.TRANSACTIONAL),
     ISSUE_UPDATE(NotificationCategory.TRANSACTIONAL),
     BACK_IN_STOCK(NotificationCategory.TRANSACTIONAL),
+    PRICE_DROP(NotificationCategory.TRANSACTIONAL),
     REVIEW_APPROVED(NotificationCategory.TRANSACTIONAL),
     REVIEW_REJECTED(NotificationCategory.TRANSACTIONAL),
     QUESTION_ANSWERED(NotificationCategory.TRANSACTIONAL),

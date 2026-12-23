@@ -257,6 +257,22 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    public void sendPriceDrop(Recipient recipient, PriceDrop alert) {
+        String body = alert.productName() + " (" + alert.variantName() + ") is now " + alert.newPrice() + ", down from "
+                + alert.oldPrice() + ".";
+        queue.enqueue(recipient, Message.of(NotificationTemplate.PRICE_DROP, "PRICE_DROP:" + alert.alertId() + ":"
+                        + alert.notifiedAt().toEpochMilli())
+                .email("Price drop: " + alert.productName(), "email/price-drop",
+                        Map.of("productName", alert.productName(), "variantName", alert.variantName(),
+                                "oldPrice", alert.oldPrice(), "newPrice", alert.newPrice(),
+                                "productUrl", links.product(alert.slug())))
+                .push("Price drop", body, data("PRICE_DROP", "productId", alert.productId()))
+                .inApp("Price drop: " + alert.productName(), body, links.productPath(alert.slug()),
+                        InAppReference.PRODUCT, alert.productId())
+                .build());
+    }
+
+    @Override
     public void sendQuestionAnswered(Recipient recipient, QuestionAnswered answer) {
         String title = "Your question was answered";
         String body = "We answered your question about " + answer.productName() + ".";

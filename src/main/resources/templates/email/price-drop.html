@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>The price of <strong th:text="${productName}">Gaya Thekua</strong> (<span th:text="${variantName}">500 g</span>)
+        dropped from <s th:text="${oldPrice}">$12.99</s> to <strong th:text="${newPrice}">$9.99</strong>.</p>
+    <p style="margin:28px 0;"><a th:href="${productUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">Shop now</a></p>
+    <p style="font-size:13px;color:#777777;">You asked us to tell you when the price dropped. This was a one-time alert; prices can change again.</p>
+</th:block>
+</body>
+</html>

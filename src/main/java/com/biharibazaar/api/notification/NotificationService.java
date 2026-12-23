@@ -64,6 +64,11 @@ public interface NotificationService {
     void sendBackInStock(Recipient recipient, BackInStock alert);
 
     /**
+     * A product the customer watches got cheaper.
+     */
+    void sendPriceDrop(Recipient recipient, PriceDrop alert);
+
+    /**
      * Marketing: sent only with marketing consent, and with an unsubscribe link.
      */
     void sendAbandonedCart(Recipient recipient, AbandonedCart cart);
@@ -134,6 +139,10 @@ public interface NotificationService {
      */
     record ReviewModeration(String reviewId, String productId, String slug, String productName, boolean approved,
                             String reason, Instant moderatedAt) {
+    }
+
+    record PriceDrop(String alertId, Instant notifiedAt, String productId, String slug, String productName,
+                     String variantName, String oldPrice, String newPrice) {
     }
 
     record QuestionAnswered(String questionId, String productId, String slug, String productName, Instant answeredAt) {
