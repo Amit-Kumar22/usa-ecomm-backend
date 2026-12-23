@@ -2,6 +2,7 @@ package com.biharibazaar.api.auth.service;
 
 import com.biharibazaar.api.auth.dto.AuthTokensResponse;
 import com.biharibazaar.api.auth.dto.ChangePasswordRequest;
+import com.biharibazaar.api.auth.dto.EmailCodeRequest;
 import com.biharibazaar.api.auth.dto.EmailRequest;
 import com.biharibazaar.api.auth.dto.GoogleSignInRequest;
 import com.biharibazaar.api.auth.dto.LoginRequest;
@@ -28,6 +29,17 @@ public interface AuthService {
     void resendVerificationCode(EmailRequest request);
 
     AuthTokensResponse login(LoginRequest request, ClientInfo client);
+
+    /**
+     * Guest (quick) checkout: emails a 6-digit sign-in code. Creates a password-less account when the email
+     * is new. Says nothing about whether the email was known; staff and blocked accounts get no code.
+     */
+    void requestEmailCode(EmailCodeRequest request);
+
+    /**
+     * Signs in with an emailed code from {@link #requestEmailCode}. Confirms the email on first use.
+     */
+    AuthTokensResponse signInWithEmailCode(VerifyEmailRequest request, ClientInfo client);
 
     AuthTokensResponse signInWithGoogle(GoogleSignInRequest request, ClientInfo client);
 

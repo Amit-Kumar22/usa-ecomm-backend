@@ -47,6 +47,14 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    public void sendSignInCode(Recipient recipient, String code, Duration validity) {
+        queue.enqueue(recipient, Message.of(NotificationTemplate.SIGN_IN_CODE, null)
+                .email("Your " + brand() + " sign-in code", "email/sign-in-code",
+                        Map.of("code", code, "validityMinutes", validity.toMinutes()))
+                .build());
+    }
+
+    @Override
     public void sendWelcome(Recipient recipient) {
         queue.enqueue(recipient, Message.of(NotificationTemplate.WELCOME, key("WELCOME", recipient.userId()))
                 .email("Welcome to " + brand(), "email/welcome", Map.of("shopUrl", properties.storefrontUrl()))

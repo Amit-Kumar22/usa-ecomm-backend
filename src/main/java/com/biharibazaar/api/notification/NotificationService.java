@@ -19,6 +19,11 @@ public interface NotificationService {
 
     void sendEmailVerificationCode(Recipient recipient, String code, Duration validity);
 
+    /**
+     * The 6-digit code for signing in without a password (guest checkout).
+     */
+    void sendSignInCode(Recipient recipient, String code, Duration validity);
+
     void sendWelcome(Recipient recipient);
 
     void sendPasswordReset(Recipient recipient, String resetToken, Duration validity);

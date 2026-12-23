@@ -2,6 +2,7 @@ package com.biharibazaar.api.auth.controller;
 
 import com.biharibazaar.api.auth.dto.AuthTokensResponse;
 import com.biharibazaar.api.auth.dto.ChangePasswordRequest;
+import com.biharibazaar.api.auth.dto.EmailCodeRequest;
 import com.biharibazaar.api.auth.dto.EmailRequest;
 import com.biharibazaar.api.auth.dto.GoogleSignInRequest;
 import com.biharibazaar.api.auth.dto.LoginRequest;
@@ -43,7 +44,7 @@ public class AuthController {
      */
     public static final String[] PUBLIC_PATHS = {
             BASE_PATH + "/register", BASE_PATH + "/verify-email", BASE_PATH + "/resend-otp",
-            BASE_PATH + "/login", BASE_PATH + "/google", BASE_PATH + "/refresh", BASE_PATH + "/logout",
+            BASE_PATH + "/login", BASE_PATH + "/google", BASE_PATH + "/email-code", BASE_PATH + "/email-code/verify", BASE_PATH + "/refresh", BASE_PATH + "/logout",
             BASE_PATH + "/forgot-password", BASE_PATH + "/reset-password"
     };
 
@@ -93,6 +94,38 @@ public class AuthController {
     public ApiResponse resendOtp(@Valid @RequestBody EmailRequest request) {
         authService.resendVerificationCode(request);
         return ApiResponse.of(ACCEPTED_MESSAGE);
+    }
+
+    @Operation(summary = "Guest checkout: email me a sign-in code",
+            description = "Emails a 6-digit code (valid 10 minutes) for signing in without a password. A new email gets "
+                    + "a password-less customer account, so all order, payment and tracking endpoints work as usual. "
+                    + "Always 202, whether or not the email is known. Same cool-down and hourly cap as resend-otp.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "202", description = "Accepted"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429", description = "Cool-down active (see Retry-After)")
+    })
+    @SecurityRequirements
+    @PostMapping("/email-code")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ApiResponse requestEmailCode(@Valid @RequestBody EmailCodeRequest request) {
+        authService.requestEmailCode(request);
+        return ApiResponse.of(ACCEPTED_MESSAGE);
+    }
+
+    @Operation(summary = "Guest checkout: sign in with the emailed code",
+            description = "Returns a session like login. Confirms the email on first use. 5 wrong attempts invalidate the "
+                    + "code. Add a password later with change-password (no current password needed) or forgot-password.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Signed in"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "ACCOUNT_BLOCKED"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "INVALID_OTP, OTP_EXPIRED or OTP_ATTEMPTS_EXCEEDED"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429", description = "Rate limited")
+    })
+    @SecurityRequirements
+    @PostMapping("/email-code/verify")
+    public AuthTokensResponse signInWithEmailCode(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest http) {
+        return authService.signInWithEmailCode(request, ClientInfo.from(http));
     }
 
     @Operation(summary = "Sign in with email and password",

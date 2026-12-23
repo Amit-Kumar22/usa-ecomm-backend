@@ -5,6 +5,7 @@ import com.biharibazaar.api.auth.domain.PasswordResetToken;
 import com.biharibazaar.api.auth.domain.RevocationReason;
 import com.biharibazaar.api.auth.dto.AuthTokensResponse;
 import com.biharibazaar.api.auth.dto.ChangePasswordRequest;
+import com.biharibazaar.api.auth.dto.EmailCodeRequest;
 import com.biharibazaar.api.auth.dto.EmailRequest;
 import com.biharibazaar.api.auth.dto.GoogleSignInRequest;
 import com.biharibazaar.api.auth.dto.LoginRequest;
@@ -124,6 +125,56 @@ public class AuthServiceImpl implements AuthService {
         EmailVerificationService.IssuedCode code = emailVerificationService.issue(user);
         Recipient recipient = recipient(user);
         notificationService.sendEmailVerificationCode(recipient, code.code(), code.validity());
+    }
+
+    /**
+     * Same answer for new, known and ineligible emails. A new email gets a pending password-less account so
+     * the code can be bound to it, as for {@link #register}.
+     */
+    @Override
+    @Transactional
+    public void requestEmailCode(EmailCodeRequest request) {
+        String email = User.normalizeEmail(request.email());
+        Optional<User> found = userRepository.findByEmail(email);
+        User user;
+        if (found.isEmpty()) {
+            Instant now = Instant.now(clock);
+            user = userRepository.save(User.registerPasswordless(email, displayName(request.fullName(), email),
+                    Boolean.TRUE.equals(request.marketingOptIn()), now));
+            log.info("Created password-less account {} for quick checkout", user.getPublicId());
+        } else {
+            user = found.get();
+            if (user.getStatus() == UserStatus.DELETED || user.getStatus() == UserStatus.BLOCKED || user.isStaff()) {
+                return;
+            }
+        }
+        EmailVerificationService.IssuedCode code = emailVerificationService.issue(user);
+        notificationService.sendSignInCode(recipient(user), code.code(), code.validity());
+    }
+
+    @Override
+    @Transactional(noRollbackFor = ApiException.class)
+    public AuthTokensResponse signInWithEmailCode(VerifyEmailRequest request, ClientInfo client) {
+        User user = userRepository.findByEmail(User.normalizeEmail(request.email()))
+                .filter(found -> found.getStatus() != UserStatus.DELETED && !found.isStaff())
+                .orElseThrow(() -> new BusinessRuleException(ErrorCode.INVALID_OTP, "The sign-in code is incorrect."));
+        requireNotBlocked(user);
+        emailVerificationService.verify(user, request.code());
+        Instant now = Instant.now(clock);
+        boolean firstSignIn = !user.isEmailVerified();
+        user.markEmailVerified(now);
+        user.recordSuccessfulLogin(now);
+        if (firstSignIn) {
+            notificationService.sendWelcome(recipient(user));
+        }
+        return sessionService.start(user, client);
+    }
+
+    private static String displayName(String fullName, String email) {
+        if (fullName != null && !fullName.isBlank()) {
+            return fullName.strip();
+        }
+        return truncate(email.substring(0, email.indexOf('@')), 120);
     }
 
     /**

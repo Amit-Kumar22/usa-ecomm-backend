@@ -116,6 +116,17 @@ public class User extends BaseEntity {
     }
 
     /**
+     * Quick (guest) checkout: an account with no password, created when someone asks for an email sign-in
+     * code. It stays pending until the code is confirmed. A password can be added later through
+     * forgot-password or change-password.
+     */
+    public static User registerPasswordless(String email, String fullName, boolean marketingOptIn, Instant now) {
+        User user = new User(email, fullName, null, UserStatus.PENDING_VERIFICATION, EnumSet.of(Role.CUSTOMER));
+        user.updateMarketingConsent(marketingOptIn, now);
+        return user;
+    }
+
+    /**
      * Sign-up through Google; Google has already verified the email.
      */
     public static User registerWithGoogle(String email, String fullName, String googleSubject, Instant now) {

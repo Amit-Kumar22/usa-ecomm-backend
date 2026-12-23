@@ -98,6 +98,13 @@ public class ApiClient {
         return code.getValue();
     }
 
+    public String capturedSignInCode(String email) {
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(notificationService, timeout(2000).atLeastOnce()).sendSignInCode(
+                argThat(recipient -> recipient.email().equals(email)), code.capture(), any(Duration.class));
+        return code.getValue();
+    }
+
     public String capturedPasswordResetToken(String email) {
         ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
         verify(notificationService, timeout(2000).atLeastOnce()).sendPasswordReset(
@@ -160,7 +167,7 @@ public class ApiClient {
 
     public record Tokens(String accessToken, String refreshToken) {
 
-        static Tokens of(JsonNode json) {
+        public static Tokens of(JsonNode json) {
             return new Tokens(json.path("accessToken").asText(), json.path("refreshToken").asText());
         }
     }

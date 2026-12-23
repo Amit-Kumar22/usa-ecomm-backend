@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>Use this code to sign in and continue to checkout:</p>
+    <p th:style="|font-size:32px;font-weight:bold;letter-spacing:8px;margin:24px 0;color:${brand.primaryColor};|"
+       th:text="${code}">000000</p>
+    <p>The code expires in <span th:text="${validityMinutes}">10</span> minutes. If you did not ask for it,
+        you can ignore this email. Nobody can sign in without the code.</p>
+</th:block>
+</body>
+</html>
