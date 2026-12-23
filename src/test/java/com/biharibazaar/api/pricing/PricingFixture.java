@@ -52,7 +52,7 @@ class PricingFixture {
     boolean hasOrders;
 
     final CouponServiceImpl couponService = new CouponServiceImpl(coupons, redemptions, userId -> hasOrders,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), com.biharibazaar.api.pricing.service.CouponAudience.anyone());
 
     ComboDiscountSource combos = ComboDiscountSource.none();
 
