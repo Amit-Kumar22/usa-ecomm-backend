@@ -33,7 +33,7 @@ public class OrderViews {
     private final PricingService pricingService;
     private final Clock clock;
 
-    public CheckoutPreviewResponse preview(CheckoutQuote quote) {
+    public CheckoutPreviewResponse preview(CheckoutQuote quote, CheckoutRewards.Applied rewards) {
         PriceBreakdown price = quote.price();
         Money goods = price.itemsSubtotal().minus(price.itemDiscount()).minus(price.comboDiscount())
                 .minus(price.couponDiscount());
@@ -60,7 +60,9 @@ public class OrderViews {
                         MoneyResponse.of(price.comboDiscount()), MoneyResponse.of(price.couponDiscount()), MoneyResponse.of(price.shippingFee()),
                         price.freeShippingApplied(), MoneyResponse.of(price.packagingFee()),
                         MoneyResponse.of(price.importDuties()), MoneyResponse.of(price.customsFees()),
-                        MoneyResponse.of(price.salesTax()), MoneyResponse.of(price.total())),
+                        MoneyResponse.of(price.salesTax()), MoneyResponse.of(rewards.pointsDiscount()),
+                        MoneyResponse.of(rewards.storeCredit()), MoneyResponse.of(rewards.amountDue())),
+                rewards(rewards),
                 new ParcelResponse(quote.parcel().itemsWeightG(), quote.parcel().boxWeightG(),
                         quote.parcel().volumetricWeightG(), quote.parcel().chargeableWeightG()),
                 CustomerOrder.INCOTERM);
@@ -87,10 +89,19 @@ public class OrderViews {
                 new PricingResponse(money(o, o.getItemsSubtotalMinor()), money(o, o.getItemDiscountMinor()),
                         money(o, o.getComboDiscountMinor()), money(o, o.getCouponDiscountMinor()), money(o, o.getShippingFeeMinor()), o.isFreeShippingApplied(),
                         money(o, o.getPackagingFeeMinor()), money(o, o.getImportDutiesMinor()),
-                        money(o, o.getCustomsFeesMinor()), money(o, o.getSalesTaxMinor()), money(o, o.getTotalMinor())),
+                        money(o, o.getCustomsFeesMinor()), money(o, o.getSalesTaxMinor()),
+                        money(o, o.getPointsDiscountMinor()), money(o, o.getStoreCreditMinor()),
+                        money(o, o.getTotalMinor())),
                 new ParcelResponse(o.getItemsWeightG(), o.getBoxWeightG(), o.getVolumetricWeightG(),
                         o.getChargeableWeightG()),
                 o.getIncoterm(), o.getCreatedAt(), payment);
+    }
+
+    private static CheckoutPreviewResponse.Rewards rewards(CheckoutRewards.Applied applied) {
+        CheckoutRewards.Summary s = applied.summary();
+        return new CheckoutPreviewResponse.Rewards(s.pointsEnabled(), s.pointsBalance(), s.maxRedeemablePoints(),
+                s.minRedeemPoints(), s.redeemPointsPerDollar(), applied.pointsRedeemed(), s.pointsToEarn(),
+                s.storeCreditEnabled(), MoneyResponse.of(s.storeCreditBalance()));
     }
 
     private static MoneyResponse money(CustomerOrder order, long amountMinor) {

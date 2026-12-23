@@ -194,7 +194,8 @@ public class PaymentServiceImpl implements PaymentService {
         ShippingAddress to = order.getShippingAddress();
         return new GatewayOrder(order.getPublicId(), order.getOrderNumber(), items,
                 order.money(order.getItemsSubtotalMinor() - order.getItemDiscountMinor()),
-                order.money(order.getComboDiscountMinor() + order.getCouponDiscountMinor()),
+                order.money(order.getComboDiscountMinor() + order.getCouponDiscountMinor()
+                        + order.getPointsDiscountMinor() + order.getStoreCreditMinor()),
                 order.money(order.getShippingFeeMinor()),
                 order.money(order.getPackagingFeeMinor()),
                 order.money(order.getImportDutiesMinor() + order.getCustomsFeesMinor() + order.getSalesTaxMinor()),

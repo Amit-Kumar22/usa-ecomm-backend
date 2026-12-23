@@ -46,6 +46,7 @@ public class OrderCancellationServiceImpl implements OrderCancellationService {
     private final OrderPayments payments;
     private final InventoryReservationService reservations;
     private final CouponService couponService;
+    private final CheckoutRewards checkoutRewards;
     private final OrderStateMachine stateMachine;
     private final OutboxPublisher outbox;
 
@@ -92,6 +93,7 @@ public class OrderCancellationServiceImpl implements OrderCancellationService {
         stateMachine.transition(order, OrderStatus.CANCELLED, actor, reason);
         reservations.release(order.getOrderNumber(), "Order cancelled");
         couponService.release(order.getId());
+        checkoutRewards.release(order.getId());
         List<Long> refunds = payments.requestFullRefund(order, "cancel", "Order cancelled", actor.id());
         outbox.publish(order.getPublicId(),
                 new OrderCancelledEvent(order.getPublicId(), order.getOrderNumber(), !refunds.isEmpty()));

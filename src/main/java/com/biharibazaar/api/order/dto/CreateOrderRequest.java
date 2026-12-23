@@ -18,6 +18,14 @@ public record CreateOrderRequest(
         @Schema(description = "Optional", example = "WELCOME10") @Size(max = 32) String couponCode,
         @Schema(description = "pricing.total.amount from the preview the customer accepted. The order is refused if the "
                 + "total has changed since then", example = "58.47")
-        @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal expectedTotal
+        @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal expectedTotal,
+        @Schema(description = "Loyalty points to use; see rewards.maxRedeemablePoints in the preview", example = "500")
+        @jakarta.validation.constraints.Min(0) Long redeemPoints,
+        @Schema(description = "Use the store credit balance (gift cards, goodwill)") Boolean useStoreCredit
 ) {
+
+    public CreateOrderRequest(String addressId, com.biharibazaar.api.shipping.domain.ServiceLevel serviceLevel,
+                              String couponCode, BigDecimal expectedTotal) {
+        this(addressId, serviceLevel, couponCode, expectedTotal, null, null);
+    }
 }

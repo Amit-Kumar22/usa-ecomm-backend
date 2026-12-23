@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(name = "PriceBreakdown", description = "USD. total = itemsSubtotal - itemDiscount - comboDiscount - couponDiscount + "
         + "shippingFee + "
-        + "packagingFee + importDuties + customsFees + salesTax")
+        + "packagingFee + importDuties + customsFees + salesTax - pointsDiscount - storeCredit. total is what PayPal charges")
 public record PricingResponse(
         @Schema(description = "Goods at regular (compare-at) prices") MoneyResponse itemsSubtotal,
         MoneyResponse itemDiscount,
@@ -17,6 +17,8 @@ public record PricingResponse(
         @Schema(description = "Estimated US import duties, paid by us on delivery (DDP)") MoneyResponse importDuties,
         MoneyResponse customsFees,
         @Schema(description = "Estimated US sales tax") MoneyResponse salesTax,
+        @Schema(description = "Loyalty points used, as money") MoneyResponse pointsDiscount,
+        @Schema(description = "Store credit used (gift cards, goodwill)") MoneyResponse storeCredit,
         MoneyResponse total
 ) {
 }

@@ -66,11 +66,16 @@ public class OrderFixtures {
     }
 
     public Order pay(Order order) {
+        return pay(order, TOTAL);
+    }
+
+    /** Pays an order whose total is not the standard 73.15. */
+    public Order pay(Order order, Money total) {
         String paypalId = ok(api.exchange(HttpMethod.POST, "/api/v1/orders/" + order.id() + "/paypal/create",
                 Map.of("platform", "WEB"), order.token(), Map.of("Idempotency-Key", UUID.randomUUID().toString())))
                 .json().path("paypalOrderId").asText();
         GatewayPayment result = new GatewayPayment(paypalId, GatewayPayment.State.COMPLETED, null, "PAYER",
-                "buyer@example.com", new GatewayCapture(id("CAP"), GatewayCapture.State.COMPLETED, TOTAL, order.id(), null));
+                "buyer@example.com", new GatewayCapture(id("CAP"), GatewayCapture.State.COMPLETED, total, order.id(), null));
         doAnswer(call -> result).when(paymentGateway).capturePayment(eq(paypalId), anyString());
         ApiClient.Response captured = api.post("/api/v1/orders/" + order.id() + "/paypal/capture",
                 Map.of("paypalOrderId", paypalId), order.token());

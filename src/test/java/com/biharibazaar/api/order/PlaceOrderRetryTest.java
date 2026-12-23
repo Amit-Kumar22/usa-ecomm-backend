@@ -49,7 +49,7 @@ class PlaceOrderRetryTest {
             userLookup, mock(InventoryReservationService.class), mock(CouponService.class),
             mock(CustomerOrderRepository.class), mock(OrderStateMachine.class), keys, numbers, mock(OrderViews.class),
             new OrderProperties(BigDecimal.ZERO, 20_000, 3, Duration.ofHours(24), Duration.ofMinutes(1), "-"),
-            Clock.systemUTC(), transactionManager);
+            Clock.systemUTC(), transactionManager, com.biharibazaar.api.order.service.CheckoutRewards.none());
     private final CreateOrderRequest request =
             new CreateOrderRequest("address", ServiceLevel.STANDARD, null, new BigDecimal("10.00"));
 

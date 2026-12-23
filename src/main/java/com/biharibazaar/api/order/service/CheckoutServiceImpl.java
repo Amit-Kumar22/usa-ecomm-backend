@@ -28,6 +28,7 @@ import com.biharibazaar.api.pricing.service.CouponServiceImpl;
 import com.biharibazaar.api.pricing.service.PriceBreakdown;
 import com.biharibazaar.api.user.domain.User;
 import com.biharibazaar.api.user.service.UserLookup;
+import com.biharibazaar.api.common.money.Money;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -60,6 +61,7 @@ public class CheckoutServiceImpl implements CheckoutService {
     private final UserLookup userLookup;
     private final InventoryReservationService reservationService;
     private final CouponService couponService;
+    private final CheckoutRewards checkoutRewards;
     private final CustomerOrderRepository orderRepository;
     private final OrderStateMachine stateMachine;
     private final IdempotencyRecordRepository idempotencyRepository;
@@ -74,7 +76,9 @@ public class CheckoutServiceImpl implements CheckoutService {
                                CustomerOrderRepository orderRepository, OrderStateMachine stateMachine,
                                IdempotencyRecordRepository idempotencyRepository,
                                DocumentNumberService documentNumbers, OrderViews views, OrderProperties properties,
-                               Clock clock, PlatformTransactionManager transactionManager) {
+                               Clock clock, PlatformTransactionManager transactionManager,
+                               CheckoutRewards checkoutRewards) {
+        this.checkoutRewards = checkoutRewards;
         this.calculator = calculator;
         this.cartStore = cartStore;
         this.userLookup = userLookup;
@@ -95,8 +99,9 @@ public class CheckoutServiceImpl implements CheckoutService {
     @Transactional(readOnly = true)
     public CheckoutPreviewResponse preview(String userPublicId, CheckoutPreviewRequest request) {
         User user = userLookup.requireActiveCaller(userPublicId);
-        return views.preview(calculator.calculate(user, cartStore.lines(user.getId()), request.addressId(),
-                request.serviceLevel(), request.couponCode(), false));
+        CheckoutQuote quote = calculator.calculate(user, cartStore.lines(user.getId()), request.addressId(),
+                request.serviceLevel(), request.couponCode(), false);
+        return views.preview(quote, rewards(user, quote.price(), request.redeemPoints(), request.useStoreCredit()));
     }
 
     @Override
@@ -145,8 +150,9 @@ public class CheckoutServiceImpl implements CheckoutService {
         if (!price.total().isPositive()) {
             throw new BusinessRuleException("The order total must be more than zero.");
         }
-        if (price.total().toMajor().compareTo(request.expectedTotal()) != 0) {
-            throw new ConflictException(ErrorCode.CHECKOUT_TOTAL_CHANGED, "The total is now " + price.total()
+        CheckoutRewards.Applied rewards = rewards(user, price, request.redeemPoints(), request.useStoreCredit());
+        if (rewards.amountDue().toMajor().compareTo(request.expectedTotal()) != 0) {
+            throw new ConflictException(ErrorCode.CHECKOUT_TOTAL_CHANGED, "The total is now " + rewards.amountDue()
                     + ". Review the new total and confirm again.");
         }
         ReservationResult hold = reservationService.reserve(orderNumber, quote.lines().stream()
@@ -156,14 +162,25 @@ public class CheckoutServiceImpl implements CheckoutService {
         for (int i = 0; i < quote.lines().size(); i++) {
             order.addItem(quote.lines().get(i).variant(), quote.lines().get(i).quantity(), price.lines().get(i));
         }
+        order.applyRewards(rewards.pointsRedeemed(), rewards.pointsDiscount(), rewards.storeCredit());
         orderRepository.saveAndFlush(order);
         stateMachine.created(order, OrderActor.customer(userPublicId));
+        if (rewards.any()) {
+            checkoutRewards.redeem(user.getId(), order.getId(), rewards);
+        }
         if (price.coupon() != null) {
             couponService.redeem(price.coupon().id(), user.getId(), order.getId(), price.couponDiscount());
         }
         key.complete(HttpStatus.CREATED.value(), null, order.getPublicId());
         log.info("Order {} placed by user {}: {}", orderNumber, userPublicId, order.total());
         return views.order(order);
+    }
+
+    private CheckoutRewards.Applied rewards(User user, PriceBreakdown price, Long redeemPoints, Boolean useStoreCredit) {
+        Money goods = price.itemsSubtotal().minus(price.itemDiscount()).minus(price.comboDiscount())
+                .minus(price.couponDiscount());
+        return checkoutRewards.quote(user.getId(), price.total(), goods, redeemPoints,
+                Boolean.TRUE.equals(useStoreCredit));
     }
 
     private Optional<PlacedOrder> findEarlier(String userPublicId, String idempotencyKey, String requestHash) {
@@ -188,6 +205,11 @@ public class CheckoutServiceImpl implements CheckoutService {
         String coupon = request.couponCode() == null ? "" : CouponServiceImpl.normalize(request.couponCode());
         String canonical = String.join("\n", request.addressId(), request.serviceLevel().name(), coupon,
                 request.expectedTotal().stripTrailingZeros().toPlainString());
+        long points = request.redeemPoints() == null ? 0 : request.redeemPoints();
+        if (points > 0 || Boolean.TRUE.equals(request.useStoreCredit())) {
+            // Only then, so keys from before rewards existed still match.
+            canonical += "\n" + points + "\n" + Boolean.TRUE.equals(request.useStoreCredit());
+        }
         return Sha256.hex(canonical);
     }
 }

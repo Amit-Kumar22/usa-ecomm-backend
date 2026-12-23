@@ -16,6 +16,7 @@ public record CheckoutPreviewResponse(
         @Schema(example = "WELCOME10") String couponCode,
         @Schema(description = "Combo offers found in the cart; their saving is pricing.comboDiscount") List<AppliedCombo> combos,
         PricingResponse pricing,
+        @Schema(description = "Points and store credit for this checkout") Rewards rewards,
         ParcelResponse parcel,
         @Schema(example = "DDP") String incoterm
 ) {
@@ -25,6 +26,20 @@ public record CheckoutPreviewResponse(
                                @Schema(example = "Chhath Puja Combo") String name,
                                @Schema(description = "Complete sets in the cart", example = "1") int sets,
                                MoneyResponse saving) {
+    }
+
+    @Schema(name = "CheckoutRewards")
+    public record Rewards(
+            boolean pointsEnabled,
+            long pointsBalance,
+            @Schema(description = "Most points this order can use; 0 when none") long maxRedeemablePoints,
+            long minRedeemPoints,
+            @Schema(description = "Points worth USD 1", example = "100") int redeemPointsPerDollar,
+            @Schema(description = "Points used in this preview") long pointsRedeemed,
+            @Schema(description = "Points this order earns once delivered") long pointsToEarn,
+            boolean storeCreditEnabled,
+            MoneyResponse storeCreditBalance
+    ) {
     }
 
     @Schema(name = "ShippingOption")

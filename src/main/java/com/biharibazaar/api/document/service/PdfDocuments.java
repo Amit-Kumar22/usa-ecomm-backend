@@ -72,6 +72,13 @@ public class PdfDocuments {
             total(totals, "Customs fees", order.money(order.getCustomsFeesMinor()));
             total(totals, "US sales tax (" + order.getShippingAddress().getStateCode() + ")",
                     order.money(order.getSalesTaxMinor()));
+            if (order.getPointsDiscountMinor() > 0) {
+                total(totals, "Loyalty points (" + order.getPointsRedeemed() + ")",
+                        order.money(order.getPointsDiscountMinor()).negate());
+            }
+            if (order.getStoreCreditMinor() > 0) {
+                total(totals, "Store credit", order.money(order.getStoreCreditMinor()).negate());
+            }
             total(totals, "Total paid", order.total());
             document.add(totals);
             document.add(text("Delivered Duty Paid: nothing is due on delivery. Later refunds are not shown here."));

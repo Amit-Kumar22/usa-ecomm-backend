@@ -93,6 +93,15 @@ public class CustomerOrder extends BaseEntity {
     @Column(name = "sales_tax_minor", nullable = false, updatable = false)
     private long salesTaxMinor;
 
+    @Column(name = "points_redeemed", nullable = false, updatable = false)
+    private long pointsRedeemed;
+
+    @Column(name = "points_discount_minor", nullable = false, updatable = false)
+    private long pointsDiscountMinor;
+
+    @Column(name = "store_credit_minor", nullable = false, updatable = false)
+    private long storeCreditMinor;
+
     @Column(name = "total_minor", nullable = false, updatable = false)
     private long totalMinor;
 
@@ -218,6 +227,24 @@ public class CustomerOrder extends BaseEntity {
         this.volumetricWeightG = parcel.volumetricWeightG();
         this.chargeableWeightG = parcel.chargeableWeightG();
         this.paymentExpiresAt = Objects.requireNonNull(paymentExpiresAt);
+    }
+
+    /**
+     * Points and store credit used, taken off the total like a payment. Only before the order is saved.
+     */
+    public void applyRewards(long pointsRedeemed, Money pointsDiscount, Money storeCredit) {
+        if (getId() != null) {
+            throw new IllegalStateException("Rewards are applied before the order is saved");
+        }
+        this.pointsRedeemed = pointsRedeemed;
+        this.pointsDiscountMinor = pointsDiscount.amountMinor();
+        this.storeCreditMinor = storeCredit.amountMinor();
+        this.totalMinor = totalMinor - pointsDiscountMinor - storeCreditMinor;
+    }
+
+    /** Goods after item, combo and coupon discounts. */
+    public long goodsMinor() {
+        return itemsSubtotalMinor - itemDiscountMinor - comboDiscountMinor - couponDiscountMinor;
     }
 
     public void addItem(StorefrontVariant variant, int quantity, PriceBreakdown.Line price) {

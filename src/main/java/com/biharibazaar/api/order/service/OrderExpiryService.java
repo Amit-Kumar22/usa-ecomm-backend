@@ -36,6 +36,7 @@ public class OrderExpiryService {
     private final CustomerOrderRepository orderRepository;
     private final InventoryReservationService reservationService;
     private final CouponService couponService;
+    private final CheckoutRewards checkoutRewards;
     private final CartStore cartStore;
     private final UserRepository userRepository;
     private final OrderStateMachine stateMachine;
@@ -44,7 +45,8 @@ public class OrderExpiryService {
     public OrderExpiryService(CustomerOrderRepository orderRepository, InventoryReservationService reservationService,
                               CouponService couponService, CartStore cartStore, UserRepository userRepository,
                               OrderStateMachine stateMachine,
-                              PlatformTransactionManager transactionManager) {
+                              PlatformTransactionManager transactionManager, CheckoutRewards checkoutRewards) {
+        this.checkoutRewards = checkoutRewards;
         this.orderRepository = orderRepository;
         this.reservationService = reservationService;
         this.couponService = couponService;
@@ -90,6 +92,7 @@ public class OrderExpiryService {
         stateMachine.transition(order, OrderStatus.EXPIRED, OrderActor.SYSTEM, "Not paid in time");
         reservationService.release(order.getOrderNumber(), "Order expired unpaid");
         couponService.release(order.getId());
+        checkoutRewards.release(order.getId());
         cart.ifPresent(locked -> cartStore.addAll(locked, order.getItems().stream()
                 .map(item -> new CartLine(item.getVariantId(), item.getQuantity())).toList(),
                 order.getItems().stream().collect(Collectors.toMap(OrderItem::getVariantId,

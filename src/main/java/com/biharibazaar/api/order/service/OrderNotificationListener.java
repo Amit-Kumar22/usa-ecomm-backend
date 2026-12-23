@@ -95,7 +95,9 @@ public class OrderNotificationListener {
                         new OrderEmail.Amount("Packaging", order.money(order.getPackagingFeeMinor()).toString()),
                         new OrderEmail.Amount("Import duties and customs fees",
                                 order.money(order.getImportDutiesMinor() + order.getCustomsFeesMinor()).toString()),
-                        new OrderEmail.Amount("Sales tax", order.money(order.getSalesTaxMinor()).toString())),
+                        new OrderEmail.Amount("Sales tax", order.money(order.getSalesTaxMinor()).toString()),
+                        new OrderEmail.Amount("Points and store credit",
+                                order.money(-order.getPointsDiscountMinor() - order.getStoreCreditMinor()).toString())),
                 order.total().toString(),
                 Stream.of(address.getFullName(), address.getLine1(), address.getLine2(),
                         address.getCity() + ", " + address.getStateCode() + " " + address.getZip())
