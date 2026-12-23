@@ -41,8 +41,8 @@ class PreorderIT extends AbstractIntegrationTest {
         String slug = jdbc.queryForObject("select slug from products where public_id = ?", String.class, item.productId());
         assertThat(api.get("/api/v1/public/preorders?product=" + slug, null).json()).isEmpty();
         String early = shop.customer();
-        assertThat(api.post("/api/v1/me/cart/items", Map.of("variantId", item.variantId(), "quantity", 2), early).status())
-                .isGreaterThanOrEqualTo(400);
+        assertThat(api.post("/api/v1/cart/items", Map.of("variantId", item.variantId(), "quantity", 2), early).errorCode())
+                .isEqualTo("INSUFFICIENT_STOCK");
 
         LocalDate shipsOn = LocalDate.now().plusDays(30);
         Map<String, Object> settings = new HashMap<>(Map.of("enabled", true, "maxQuantity", 3, "shipsOn", shipsOn.toString(),
@@ -62,8 +62,10 @@ class PreorderIT extends AbstractIntegrationTest {
         assertThat(api.get("/api/v1/public/preorders?product=" + slug, null).json().get(0).path("remaining").asLong())
                 .isEqualTo(1);
         String other = shop.customer();
-        assertThat(api.post("/api/v1/me/cart/items", Map.of("variantId", item.variantId(), "quantity", 2), other).status())
-                .isGreaterThanOrEqualTo(400);
+        assertThat(api.post("/api/v1/cart/items", Map.of("variantId", item.variantId(), "quantity", 2), other).errorCode())
+                .isEqualTo("INSUFFICIENT_STOCK");
+        assertThat(api.post("/api/v1/cart/items", Map.of("variantId", item.variantId(), "quantity", 1), other).status())
+                .isEqualTo(200);
 
         orders.pay(order);
         JsonNode mine = api.get("/api/v1/me/preorders", buyer).json().get(0);

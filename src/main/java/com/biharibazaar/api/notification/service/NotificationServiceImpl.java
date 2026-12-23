@@ -257,6 +257,27 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    public void sendSubscriptionBox(Recipient recipient, SubscriptionBoxReady box) {
+        String title = "Your " + box.planName() + " box is ready";
+        String body = box.couponCode() == null ? "The items are in your cart. Check out to get them."
+                : "The items are in your cart. Use code " + box.couponCode() + " for " + box.discountPercent()
+                + "% off by " + box.payBy() + ".";
+        Map<String, Object> model = new java.util.HashMap<>();
+        model.put("planName", box.planName());
+        model.put("items", box.items());
+        model.put("missing", box.missing());
+        model.put("couponCode", box.couponCode() == null ? "" : box.couponCode());
+        model.put("discountPercent", box.discountPercent());
+        model.put("payBy", String.valueOf(box.payBy()));
+        model.put("cartUrl", links.cart());
+        queue.enqueue(recipient, Message.of(NotificationTemplate.SUBSCRIPTION_BOX, "SUBSCRIPTION_BOX:" + box.boxId())
+                .email(title, "email/subscription-box", model)
+                .push(title, body, data("SUBSCRIPTION_BOX", "boxId", box.boxId()))
+                .inApp(title, body, links.cartPath(), InAppReference.CART, null)
+                .build());
+    }
+
+    @Override
     public void sendReturnUpdate(Recipient recipient, ReturnUpdate update) {
         String title = switch (update.step()) {
             case "REQUESTED" -> "We got your return request";

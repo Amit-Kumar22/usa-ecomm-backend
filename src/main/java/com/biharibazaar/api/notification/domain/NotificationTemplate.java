@@ -11,6 +11,7 @@ public enum NotificationTemplate {
     SIGN_IN_CODE(NotificationCategory.TRANSACTIONAL),
     GIFT_CARD(NotificationCategory.TRANSACTIONAL),
     RETURN_UPDATE(NotificationCategory.TRANSACTIONAL),
+    SUBSCRIPTION_BOX(NotificationCategory.TRANSACTIONAL),
     WELCOME(NotificationCategory.TRANSACTIONAL),
     PASSWORD_RESET(NotificationCategory.TRANSACTIONAL),
     PASSWORD_CHANGED(NotificationCategory.TRANSACTIONAL),

@@ -29,7 +29,7 @@ public class CouponServiceImpl implements CouponService {
     private final CouponRedemptionRepository redemptionRepository;
     private final CustomerOrderHistory orderHistory;
     private final Clock clock;
-    private final CouponAudience audience;
+    private final java.util.List<CouponAudience> audiences;
 
     @Override
     public CouponDiscount evaluate(String code, Long userId, List<PricingLine> lines, List<Money> priorDiscounts,
@@ -49,7 +49,7 @@ public class CouponServiceImpl implements CouponService {
         if (coupon.isFirstOrderOnly() && orderHistory.hasOrders(userId)) {
             throw notApplicable("This coupon is only for your first order.");
         }
-        if (!audience.allows(coupon.getId(), userId)) {
+        if (!audiences.stream().allMatch(audience -> audience.allows(coupon.getId(), userId))) {
             throw notApplicable("This coupon is not available for your account.");
         }
         long[] remaining = IntStream.range(0, lines.size())

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:replace="~{email/layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p>Hi <span th:text="${name}">there</span>,</p>
+    <p>Your <strong th:text="${planName}">Monthly snacks</strong> box is ready. We put these items in your cart:</p>
+    <ul>
+        <li th:each="item : ${items}" th:text="${item}">Thekua 500 g × 2</li>
+    </ul>
+    <p th:if="${!missing.isEmpty()}">These are not available right now, so they are not in your cart:
+        <span th:text="${#strings.listJoin(missing, ', ')}">Litti mix</span></p>
+    <p th:if="${couponCode != ''}">Use code <strong style="letter-spacing:1px;" th:text="${couponCode}">BOX-AB12CD34</strong>
+        at checkout for <span th:text="${discountPercent}">10</span>% off these items. It works until
+        <span th:text="${payBy}">2027-01-07</span>.</p>
+    <p style="margin:28px 0;"><a th:href="${cartUrl}" th:style="|background:${brand.primaryColor};color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;|">Check out now</a></p>
+    <p style="font-size:13px;color:#777777;">You can skip, pause or cancel your subscription from your account at any time.</p>
+</th:block>
+</body>
+</html>

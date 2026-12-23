@@ -71,6 +71,9 @@ public interface NotificationService {
     /** A return changed: requested, approved, rejected, label ready or refunded. */
     void sendReturnUpdate(Recipient recipient, ReturnUpdate update);
 
+    /** A subscription box is in the customer's cart, waiting to be paid. */
+    void sendSubscriptionBox(Recipient recipient, SubscriptionBoxReady box);
+
     /**
      * A product the customer watches got cheaper.
      */
@@ -153,6 +156,15 @@ public interface NotificationService {
      * @param step    REQUESTED, APPROVED, REJECTED, LABEL or REFUNDED
      * @param message one or two sentences for the customer
      */
+    /**
+     * @param couponCode null when the plan has no discount
+     * @param missing    items that could not be added, e.g. out of stock
+     */
+    record SubscriptionBoxReady(String boxId, String planName, java.util.List<String> items,
+                                java.util.List<String> missing, String couponCode, String discountPercent,
+                                java.time.LocalDate payBy) {
+    }
+
     record ReturnUpdate(String returnId, String orderId, String orderNumber, String step, String message, String note) {
     }
 
