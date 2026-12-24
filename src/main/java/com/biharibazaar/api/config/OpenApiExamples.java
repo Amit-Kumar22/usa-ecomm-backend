@@ -1,6 +1,7 @@
 package com.biharibazaar.api.config;
 
 import com.biharibazaar.api.common.error.ErrorCode;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -164,12 +165,67 @@ public class OpenApiExamples implements GlobalOpenApiCustomizer {
             openApi.setComponents(components);
         }
         if (components.getSchemas() != null) {
+            components.getSchemas().values().forEach(schema -> dropEmptyDefaults(schema, 0));
             components.getSchemas().forEach((schemaName, schema) -> fillSchema(schemaName, schema, 0));
         }
         components.addSchemas(PROBLEM_SCHEMA, problemSchema());
         if (openApi.getPaths() != null) {
             openApi.getPaths().values().forEach(this::fixResponses);
         }
+    }
+
+    // ---------------------------------------------------------------- defaults
+
+    /**
+     * The swagger-core version in use writes {@code "default": null} on every object and {@code "default": ""}
+     * on every field. Swagger UI prefers a default over an example, so the sample body showed just
+     * {@code null}. Those empty defaults carry no information; drop them.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static void dropEmptyDefaults(Schema schema, int depth) {
+        if (schema == null || depth > 6) {
+            return;
+        }
+        if (isEmpty(schema.getDefault())) {
+            schema.setDefault(null);
+            schema.setDefaultSetFlag(false);
+        }
+        Map<String, Object> raw = schema.getJsonSchema();
+        if (raw != null && raw.containsKey("default") && isEmpty(raw.get("default"))) {
+            raw.remove("default");
+        }
+        if (schema.getProperties() != null) {
+            ((Map<String, Schema>) schema.getProperties()).values().forEach(p -> dropEmptyDefaults(p, depth + 1));
+        }
+        dropEmptyDefaults(schema.getItems(), depth + 1);
+        // Spring's Pageable "sort" parameter arrives with empty "contains"/"unevaluatedItems" stubs.
+        if (isBlankStub(schema.getContains())) {
+            schema.setContains(null);
+        }
+        if (isBlankStub(schema.getUnevaluatedItems())) {
+            schema.setUnevaluatedItems(null);
+        }
+        if (schema.getAdditionalProperties() instanceof Schema additional) {
+            dropEmptyDefaults(additional, depth + 1);
+        }
+        for (List<Schema> parts : new List[] {schema.getAllOf(), schema.getOneOf(), schema.getAnyOf()}) {
+            if (parts != null) {
+                parts.forEach(p -> dropEmptyDefaults(p, depth + 1));
+            }
+        }
+    }
+
+    private static boolean isBlankStub(Schema<?> stub) {
+        return stub != null && isEmpty(stub.getDefault()) && stub.getType() == null
+                && (stub.getTypes() == null || stub.getTypes().isEmpty()) && stub.get$ref() == null;
+    }
+
+    /** Null, "", or a Jackson missing/null/"" node (how the annotation's unset default arrives). */
+    private static boolean isEmpty(Object value) {
+        if (value instanceof JsonNode node) {
+            return node.isMissingNode() || node.isNull() || (node.isTextual() && node.asText().isEmpty());
+        }
+        return value == null || "".equals(value);
     }
 
     // ---------------------------------------------------------------- examples
@@ -423,6 +479,18 @@ public class OpenApiExamples implements GlobalOpenApiCustomizer {
     }
 
     private void fixResponses(Operation operation) {
+        if (operation.getParameters() != null) {
+            operation.getParameters().forEach(parameter -> dropEmptyDefaults(parameter.getSchema(), 0));
+        }
+        if (operation.getRequestBody() != null && operation.getRequestBody().getContent() != null) {
+            operation.getRequestBody().getContent().values().forEach(media -> dropEmptyDefaults(media.getSchema(), 0));
+        }
+        if (operation.getResponses() != null) {
+            operation.getResponses().values().stream()
+                    .filter(response -> response.getContent() != null)
+                    .forEach(response -> response.getContent().values()
+                            .forEach(media -> dropEmptyDefaults(media.getSchema(), 0)));
+        }
         ApiResponses responses = operation.getResponses();
         if (responses == null) {
             return;

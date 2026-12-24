@@ -101,6 +101,12 @@ class SwaggerExamplesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void noEmptyDefaultsHideTheExamples() {
+        String json = doc.toString();
+        assertThat(json).doesNotContain("\"default\":null").doesNotContain("\"default\":\"\"");
+    }
+
+    @Test
     void samplesLookReal() {
         var schemas = doc.path("components").path("schemas");
         assertThat(schemas.path("Problem").path("properties").has("errorCode")).isTrue();
