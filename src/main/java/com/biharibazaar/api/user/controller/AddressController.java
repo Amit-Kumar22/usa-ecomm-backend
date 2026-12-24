@@ -23,6 +23,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.biharibazaar.api.user.dto.AddressVerificationResponse;
+import com.biharibazaar.api.user.dto.AddressVerifyRequest;
+import com.biharibazaar.api.user.verification.AddressVerifier;
+
 import java.util.List;
 
 @Tag(name = "Addresses", description = "The signed-in user's US delivery addresses")
@@ -37,6 +41,21 @@ import java.util.List;
 public class AddressController {
 
     private final AddressService addressService;
+    private final AddressVerifier addressVerifier;
+
+    @Operation(summary = "Check an address with USPS before saving",
+            description = "Returns what USPS found and its standard form, to show a \"Did you mean…?\" choice. "
+                    + "Saving checks again (from a 1-hour cache). When the check is off the status is NOT_CHECKED; "
+                    + "when USPS is down it is UNAVAILABLE and the address can still be saved.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The check result"),
+            @ApiResponse(responseCode = "400", description = "Missing or badly formatted field"),
+            @ApiResponse(responseCode = "429", description = "Too many checks; see Retry-After")
+    })
+    @PostMapping("/verify")
+    public AddressVerificationResponse verify(@Valid @RequestBody AddressVerifyRequest request) {
+        return addressVerifier.verify(request);
+    }
 
     @Operation(summary = "List my addresses", description = "The default address comes first.")
     @ApiResponse(responseCode = "200", description = "Addresses")

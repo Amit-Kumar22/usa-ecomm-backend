@@ -2,6 +2,9 @@ package com.biharibazaar.api.order.domain;
 
 import com.biharibazaar.api.user.domain.Address;
 import jakarta.persistence.Column;
+import com.biharibazaar.api.user.domain.AddressCheckStatus;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.Embeddable;
 import lombok.Getter;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -40,6 +43,11 @@ public class ShippingAddress {
     @Column(name = "ship_country_code", nullable = false, updatable = false, length = 2)
     private String countryCode;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "ship_verification", updatable = false, length = 16)
+    private AddressCheckStatus verificationStatus;
+
     protected ShippingAddress() {
         // Required by JPA.
     }
@@ -54,6 +62,7 @@ public class ShippingAddress {
         copy.stateCode = address.getStateCode();
         copy.zip = address.getZip();
         copy.countryCode = address.getCountryCode();
+        copy.verificationStatus = address.getVerificationStatus();
         return copy;
     }
 }

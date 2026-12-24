@@ -261,6 +261,14 @@ app:
       effort: ${CLAUDE_EFFORT:low}
       max-tokens: 16000
       timeout: 120s
+  usps:
+    # USPS Addresses 3.0 (address check, ZIP lookup). Blank = off. Values from the USPS Customer Onboarding Portal.
+    client-id: ${USPS_CLIENT_ID:}
+    client-secret: ${USPS_CLIENT_SECRET:}
+    # https://apis-tem.usps.com is the USPS test environment (same credentials).
+    api-url: ${USPS_API_URL:https://apis.usps.com}
+    connect-timeout: 5s
+    read-timeout: ${USPS_READ_TIMEOUT:8s}
   inventory:
     business-time-zone: Asia/Kolkata
     min-remaining-shelf-life-days: ${INVENTORY_MIN_SHELF_LIFE_DAYS:30}
@@ -365,6 +373,16 @@ app:
     enabled: true
     max-tracked-clients: 100000
     rules:
+      - name: address-verify
+        methods: [POST]
+        patterns: [/api/v1/me/addresses/verify]
+        capacity: 20
+        period: 10m
+      - name: zip-lookup
+        methods: [GET]
+        patterns: [/api/v1/public/zip/*]
+        capacity: 30
+        period: 1m
       - name: gift-card-codes
         methods: [POST]
         patterns: [/api/v1/me/gift-cards/redeem, /api/v1/me/gift-cards/check]

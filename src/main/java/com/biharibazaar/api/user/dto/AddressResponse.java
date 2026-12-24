@@ -3,6 +3,7 @@ package com.biharibazaar.api.user.dto;
 import com.biharibazaar.api.user.domain.AddressType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import com.biharibazaar.api.user.domain.AddressCheckStatus;
 import java.time.Instant;
 
 @Schema(name = "Address")
@@ -18,6 +19,10 @@ public record AddressResponse(
         @Schema(example = "94043") String zip,
         @Schema(example = "US") String country,
         @Schema(example = "true") boolean defaultAddress,
+        @Schema(description = "USPS check: VERIFIED, NEEDS_UNIT, BAD_UNIT, NOT_FOUND, UNAVAILABLE or NOT_CHECKED")
+        AddressCheckStatus verificationStatus,
+        @Schema(description = "When USPS last checked it") Instant verificationCheckedAt,
+        @Schema(description = "Notes from the check, e.g. Business address") String verificationNotes,
         Instant createdAt,
         Instant updatedAt
 ) {

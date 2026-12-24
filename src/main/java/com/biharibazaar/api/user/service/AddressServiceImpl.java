@@ -10,9 +10,11 @@ import com.biharibazaar.api.user.dto.AddressRequest;
 import com.biharibazaar.api.user.dto.AddressResponse;
 import com.biharibazaar.api.user.mapper.AddressMapper;
 import com.biharibazaar.api.user.repository.AddressRepository;
+import com.biharibazaar.api.user.verification.AddressVerifier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -26,6 +28,8 @@ public class AddressServiceImpl implements AddressService {
     private final AddressValidationService addressValidationService;
     private final AddressMapper addressMapper;
     private final UserLookup userLookup;
+    private final AddressVerifier verifier;
+    private final TransactionTemplate transactions;
     private final Clock clock;
 
     @Override
@@ -42,22 +46,29 @@ public class AddressServiceImpl implements AddressService {
         return addressMapper.toResponse(requireOwned(user, addressPublicId));
     }
 
+    /**
+     * The USPS check runs before the database transaction, so a slow USPS never holds locks.
+     */
     @Override
-    @Transactional
     public AddressResponse create(String userPublicId, AddressRequest request) {
-        User user = userLookup.requireActiveCaller(userPublicId);
-        if (addressRepository.countByUserAndDeletedAtIsNull(user) >= MAX_ADDRESSES_PER_USER) {
-            throw new BusinessRuleException(ErrorCode.ADDRESS_LIMIT_REACHED,
-                    "An address book can hold at most " + MAX_ADDRESSES_PER_USER + " addresses.");
-        }
-        Address address = new Address(user, validated(request));
-        boolean makeDefault = Boolean.TRUE.equals(request.defaultAddress())
-                || addressRepository.findByUserAndDefaultAddressTrueAndDeletedAtIsNull(user).isEmpty();
-        if (makeDefault) {
-            clearCurrentDefault(user);
-            address.markDefault(true);
-        }
-        return addressMapper.toResponse(addressRepository.save(address));
+        transactions.executeWithoutResult(status -> userLookup.requireActiveCaller(userPublicId));
+        Checked checked = checked(request);
+        return transactions.execute(status -> {
+            User user = userLookup.requireActiveCaller(userPublicId);
+            if (addressRepository.countByUserAndDeletedAtIsNull(user) >= MAX_ADDRESSES_PER_USER) {
+                throw new BusinessRuleException(ErrorCode.ADDRESS_LIMIT_REACHED,
+                        "An address book can hold at most " + MAX_ADDRESSES_PER_USER + " addresses.");
+            }
+            Address address = new Address(user, checked.details());
+            address.recordCheck(checked.check().status(), checked.check().summary(), Instant.now(clock));
+            boolean makeDefault = Boolean.TRUE.equals(request.defaultAddress())
+                    || addressRepository.findByUserAndDefaultAddressTrueAndDeletedAtIsNull(user).isEmpty();
+            if (makeDefault) {
+                clearCurrentDefault(user);
+                address.markDefault(true);
+            }
+            return addressMapper.toResponse(addressRepository.save(address));
+        });
     }
 
     /**
@@ -66,16 +77,21 @@ public class AddressServiceImpl implements AddressService {
      * address as default instead.
      */
     @Override
-    @Transactional
     public AddressResponse update(String userPublicId, String addressPublicId, AddressRequest request) {
-        User user = userLookup.requireActiveCaller(userPublicId);
-        Address address = requireOwned(user, addressPublicId);
-        address.update(validated(request));
-        if (Boolean.TRUE.equals(request.defaultAddress()) && !address.isDefaultAddress()) {
-            clearCurrentDefault(user);
-            address.markDefault(true);
-        }
-        return addressMapper.toResponse(addressRepository.saveAndFlush(address));
+        transactions.executeWithoutResult(status -> requireOwned(userLookup.requireActiveCaller(userPublicId),
+                addressPublicId));
+        Checked checked = checked(request);
+        return transactions.execute(status -> {
+            User user = userLookup.requireActiveCaller(userPublicId);
+            Address address = requireOwned(user, addressPublicId);
+            address.update(checked.details());
+            address.recordCheck(checked.check().status(), checked.check().summary(), Instant.now(clock));
+            if (Boolean.TRUE.equals(request.defaultAddress()) && !address.isDefaultAddress()) {
+                clearCurrentDefault(user);
+                address.markDefault(true);
+            }
+            return addressMapper.toResponse(addressRepository.saveAndFlush(address));
+        });
     }
 
     @Override
@@ -121,6 +137,16 @@ public class AddressServiceImpl implements AddressService {
             current.markDefault(false);
             addressRepository.saveAndFlush(current);
         });
+    }
+
+    private Checked checked(AddressRequest request) {
+        Address.AddressDetails details = validated(request);
+        AddressVerifier.Check check = verifier.check(details);
+        verifier.enforce(check);
+        return new Checked(verifier.withZipPlus4(details, check), check);
+    }
+
+    private record Checked(Address.AddressDetails details, AddressVerifier.Check check) {
     }
 
     private Address.AddressDetails validated(AddressRequest request) {

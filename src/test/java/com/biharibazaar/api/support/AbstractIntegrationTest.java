@@ -11,6 +11,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.biharibazaar.api.user.verification.UspsGateway;
 
 /**
  * Base class for integration tests: full application on a random port against a real MySQL.
@@ -33,6 +34,10 @@ public abstract class AbstractIntegrationTest {
 
     @MockitoBean
     protected PaymentGateway paymentGateway;
+
+    /** Not configured unless a test says so, so the USPS address check stays off. */
+    @MockitoBean
+    protected UspsGateway uspsGateway;
 
     @Autowired
     protected TestRestTemplate restTemplate;

@@ -69,6 +69,17 @@ public class Address extends BaseEntity {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "verification_status", nullable = false, length = 16)
+    private AddressCheckStatus verificationStatus = AddressCheckStatus.NOT_CHECKED;
+
+    @Column(name = "verification_checked_at")
+    private Instant verificationCheckedAt;
+
+    @Column(name = "verification_notes", length = 255)
+    private String verificationNotes;
+
     protected Address() {
         // Required by JPA.
     }
@@ -80,6 +91,15 @@ public class Address extends BaseEntity {
 
     public void update(AddressDetails details) {
         apply(details);
+    }
+
+    /**
+     * Keeps the result of the USPS check of the current details.
+     */
+    public void recordCheck(AddressCheckStatus status, String notes, Instant now) {
+        this.verificationStatus = Objects.requireNonNull(status);
+        this.verificationCheckedAt = status == AddressCheckStatus.NOT_CHECKED ? null : now;
+        this.verificationNotes = notes;
     }
 
     public void markDefault(boolean value) {
@@ -104,6 +124,7 @@ public class Address extends BaseEntity {
         this.phone = REDACTED;
         this.line1 = REDACTED;
         this.line2 = null;
+        this.verificationNotes = null;
     }
 
     private void apply(AddressDetails details) {

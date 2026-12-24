@@ -114,6 +114,6 @@ public class OrderViews {
 
     public static ShippingAddressResponse address(ShippingAddress a) {
         return new ShippingAddressResponse(a.getFullName(), a.getPhone(), a.getLine1(), a.getLine2(), a.getCity(),
-                a.getStateCode(), a.getZip(), a.getCountryCode());
+                a.getStateCode(), a.getZip(), a.getCountryCode(), a.getVerificationStatus());
     }
 }
