@@ -4,8 +4,8 @@ import com.biharibazaar.api.support.AbstractIntegrationTest;
 import com.biharibazaar.api.support.ApiClient;
 import com.biharibazaar.api.support.CatalogFixtures;
 import com.biharibazaar.api.support.CheckoutFixtures;
-import com.biharibazaar.api.user.verification.UspsGateway;
-import com.biharibazaar.api.user.verification.UspsUnavailableException;
+import com.biharibazaar.api.user.verification.AddressGateway;
+import com.biharibazaar.api.user.verification.AddressCheckUnavailableException;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -104,7 +104,7 @@ class AddressVerificationIT extends AbstractIntegrationTest {
         turnOn(true);
         String street = street();
         when(uspsGateway.standardize(argThat(q -> q != null && q.line1().equals(street))))
-                .thenThrow(new UspsUnavailableException("USPS answered HTTP 503", false));
+                .thenThrow(new AddressCheckUnavailableException("USPS answered HTTP 503", false));
         ApiClient.Response saved = save(street, null, "08817");
         assertThat(saved.status()).as(saved.raw()).isEqualTo(201);
         assertThat(saved.json().path("verificationStatus").asText()).isEqualTo("UNAVAILABLE");
@@ -113,7 +113,7 @@ class AddressVerificationIT extends AbstractIntegrationTest {
     @Test
     void zipLookupAndAdminTools() {
         turnOn(false);
-        when(uspsGateway.cityState("10001")).thenReturn(Optional.of(new UspsGateway.CityState("NEW YORK", "NY", "10001")));
+        when(uspsGateway.cityState("10001")).thenReturn(Optional.of(new AddressGateway.CityState("NEW YORK", "NY", "10001")));
         when(uspsGateway.cityState("00000")).thenReturn(Optional.empty());
         JsonNode zip = api.get("/api/v1/public/zip/10001", null).json();
         assertThat(zip.path("found").asBoolean()).isTrue();
@@ -123,17 +123,19 @@ class AddressVerificationIT extends AbstractIntegrationTest {
         assertThat(api.get("/api/v1/public/zip/123", null).status()).isEqualTo(400);
 
         JsonNode settings = api.get("/api/v1/admin/address-verification/settings", admin).json();
-        assertThat(settings.path("uspsConfigured").asBoolean()).isTrue();
+        assertThat(settings.path("providerConfigured").asBoolean()).isTrue();
+        assertThat(settings.path("provider").asText()).isEqualTo("Smarty");
         assertThat(settings.path("active").asBoolean()).isTrue();
         JsonNode test = api.post("/api/v1/admin/address-verification/test", null, admin).json();
         assertThat(test.path("ok").asBoolean()).as(test.toString()).isTrue();
-        assertThat(test.path("message").asText()).contains("NEW YORK");
+        assertThat(test.path("message").asText()).contains("Smarty").contains("NEW YORK");
         assertThat(api.put("/api/v1/admin/address-verification/settings",
                 Map.of("enabled", true, "requireDeliverable", true), customer).status()).isEqualTo(403);
     }
 
     private void turnOn(boolean requireDeliverable) {
         when(uspsGateway.isConfigured()).thenReturn(true);
+        when(uspsGateway.providerName()).thenReturn("Smarty");
         ApiClient.Response r = api.put("/api/v1/admin/address-verification/settings",
                 Map.of("enabled", true, "requireDeliverable", requireDeliverable), admin);
         assertThat(r.status()).as(r.raw()).isEqualTo(200);
@@ -144,8 +146,8 @@ class AddressVerificationIT extends AbstractIntegrationTest {
                 + " Street";
     }
 
-    private static UspsGateway.Result found(String line1, String line2, String dpv, boolean business) {
-        return new UspsGateway.Result(true, new UspsGateway.StandardAddress(line1, line2, "EDISON", "NJ", "08817", "1234"),
+    private static AddressGateway.Result found(String line1, String line2, String dpv, boolean business) {
+        return new AddressGateway.Result(true, new AddressGateway.StandardAddress(line1, line2, "EDISON", "NJ", "08817", "1234"),
                 dpv, business, false, false, List.of());
     }
 

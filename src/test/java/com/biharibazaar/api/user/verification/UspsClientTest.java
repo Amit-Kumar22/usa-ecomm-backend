@@ -64,7 +64,7 @@ class UspsClientTest {
                 .andRespond(withSuccess("""
                         {"city":"NEW YORK","state":"NY","ZIPCode":"10001"}""", MediaType.APPLICATION_JSON));
 
-        UspsGateway.Result result = client.standardize(new UspsGateway.Query("12 Main Street", "Apt 4", "Edison", "NJ",
+        AddressGateway.Result result = client.standardize(new AddressGateway.Query("12 Main Street", "Apt 4", "Edison", "NJ",
                 "08817"));
         assertThat(result.found()).isTrue();
         assertThat(result.dpv()).isEqualTo("Y");
@@ -73,7 +73,7 @@ class UspsClientTest {
         assertThat(result.vacant()).isTrue();
         assertThat(result.business()).isFalse();
         assertThat(result.notes()).containsExactly("Single Response - exact match");
-        assertThat(client.cityState("10001")).get().extracting(UspsGateway.CityState::city).isEqualTo("NEW YORK");
+        assertThat(client.cityState("10001")).get().extracting(AddressGateway.CityState::city).isEqualTo("NEW YORK");
         server.verify();
     }
 
@@ -94,11 +94,11 @@ class UspsClientTest {
         server.expect(once(), requestTo("https://usps.test/addresses/v3/city-state?ZIPCode=10001"))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
-        assertThat(client.standardize(new UspsGateway.Query("1 Nowhere Rd", null, "Edison", "NJ", "08817")).found())
+        assertThat(client.standardize(new AddressGateway.Query("1 Nowhere Rd", null, "Edison", "NJ", "08817")).found())
                 .isFalse();
         assertThat(client.cityState("99999")).isEmpty();
-        assertThatThrownBy(() -> client.cityState("10001")).isInstanceOf(UspsUnavailableException.class)
-                .satisfies(ex -> assertThat(((UspsUnavailableException) ex).backOff()).isTrue());
+        assertThatThrownBy(() -> client.cityState("10001")).isInstanceOf(AddressCheckUnavailableException.class)
+                .satisfies(ex -> assertThat(((AddressCheckUnavailableException) ex).backOff()).isTrue());
         server.verify();
     }
 
@@ -106,7 +106,7 @@ class UspsClientTest {
     void refusedCredentialsAreReportedWithoutTheSecret() {
         server.expect(once(), requestTo("https://usps.test/oauth2/v3/token"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
-        assertThatThrownBy(client::ping).isInstanceOf(UspsUnavailableException.class)
+        assertThatThrownBy(client::ping).isInstanceOf(AddressCheckUnavailableException.class)
                 .hasMessage("USPS refused the credentials")
                 .hasMessageNotContaining("secret-1");
     }

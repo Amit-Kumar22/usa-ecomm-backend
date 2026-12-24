@@ -21,9 +21,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Admin: address check (USPS)", description = "Turn the USPS address check on or off and test the "
-        + "connection. Needs USPS_CLIENT_ID and USPS_CLIENT_SECRET on the server. Changes: ADMIN and SUPER_ADMIN; "
-        + "viewing: also SUPPORT.")
+@Tag(name = "Admin: address check (USPS)", description = "Turn the address check on or off and test the "
+        + "connection. Needs USPS_CLIENT_ID/USPS_CLIENT_SECRET (or SMARTY_AUTH_ID/SMARTY_AUTH_TOKEN for testing) on "
+        + "the server. Changes: ADMIN and SUPER_ADMIN; viewing: also SUPPORT.")
 @RestController
 @RequestMapping(ApiPaths.ADMIN + "/address-verification")
 @PreAuthorize(Role.HAS_ADMIN_OR_SUPPORT)
@@ -51,8 +51,9 @@ public class AdminAddressVerificationController {
         return verifier.updateSettings(request, CurrentUser.publicId());
     }
 
-    @Operation(summary = "Test the USPS connection",
-            description = "Gets a USPS token and looks up ZIP 10001. Works even while the check is off")
+    @Operation(summary = "Test the address check connection",
+            description = "Looks up ZIP 10001 with the configured service (USPS or Smarty). Works even while the "
+                    + "check is off")
     @ApiResponse(responseCode = "200", description = "ok and a message")
     @PreAuthorize(Role.HAS_ADMIN)
     @PostMapping("/test")

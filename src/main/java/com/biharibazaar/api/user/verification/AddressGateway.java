@@ -4,27 +4,34 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The parts of the USPS Addresses 3.0 API the shop uses.
+ * An address-check service backed by USPS data: the USPS Addresses 3.0 API, or Smarty for testing until the
+ * business has USPS access.
  */
-public interface UspsGateway {
+public interface AddressGateway {
 
     boolean isConfigured();
 
+    /** Shown to admins, e.g. "USPS" or "Smarty"; null when none is configured. */
+    String providerName();
+
+    /** Base URL in use; null when none is configured. */
+    String apiUrl();
+
     /**
-     * @return the standardised address, or {@code found=false} when USPS does not know it
-     * @throws UspsUnavailableException when USPS cannot answer
+     * @return the standardised address, or {@code found=false} when the address is unknown
+     * @throws AddressCheckUnavailableException when the service cannot answer
      */
     Result standardize(Query query);
 
     /**
-     * @throws UspsUnavailableException when USPS cannot answer
+     * @throws AddressCheckUnavailableException when the service cannot answer
      */
     Optional<CityState> cityState(String zip5);
 
     /**
-     * Gets a fresh access token, to test the credentials.
+     * Checks the credentials where the service has a separate login step.
      *
-     * @throws UspsUnavailableException when it fails
+     * @throws AddressCheckUnavailableException when it fails
      */
     void ping();
 
@@ -39,7 +46,7 @@ public interface UspsGateway {
     }
 
     /**
-     * @param dpv USPS delivery point confirmation: Y (known), D (needs a unit), S (unknown unit), N (unknown)
+     * @param dpv delivery point confirmation: Y (known), D (needs a unit), S (unknown unit), N (unknown)
      */
     record Result(boolean found, StandardAddress address, String dpv, boolean business, boolean vacant,
                   boolean privateMailbox, List<String> notes) {

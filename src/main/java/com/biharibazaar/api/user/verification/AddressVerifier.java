@@ -32,7 +32,8 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Checks US addresses with USPS when the admin has turned it on and the server has USPS credentials. Results are
+ * Checks US addresses (USPS data, through USPS or Smarty) when the admin has turned it on and the server has
+ * credentials for one of them. Results are
  * cached for an hour (ZIP lookups for a week) to save the USPS quota. When USPS cannot answer, addresses are
  * accepted as UNAVAILABLE and the shop never blocks a customer for it.
  */
@@ -46,20 +47,19 @@ public class AddressVerifier {
     private static final Pattern NOT_ALNUM = Pattern.compile("[^A-Z0-9 ]");
     private static final int NOTES_MAX = 255;
 
-    private final UspsGateway usps;
+    private final AddressGateway usps;
     private final AddressVerificationSettingsRepository settingsRepository;
     private final UsStateDirectory states;
-    private final UspsProperties properties;
     private final Clock clock;
 
     private final Cache<String, Check> checks = Caffeine.newBuilder()
             .maximumSize(10_000).expireAfterWrite(Duration.ofHours(1)).build();
-    private final Cache<String, Optional<UspsGateway.CityState>> zips = Caffeine.newBuilder()
+    private final Cache<String, Optional<AddressGateway.CityState>> zips = Caffeine.newBuilder()
             .maximumSize(50_000).expireAfterWrite(Duration.ofDays(7)).build();
     private volatile Instant pausedUntil = Instant.EPOCH;
 
     /** What USPS said about one address. */
-    public record Check(AddressCheckStatus status, UspsGateway.StandardAddress suggestion, boolean business,
+    public record Check(AddressCheckStatus status, AddressGateway.StandardAddress suggestion, boolean business,
                         boolean vacant, boolean privateMailbox, List<String> notes) {
 
         static Check of(AddressCheckStatus status) {
@@ -107,15 +107,19 @@ public class AddressVerifier {
 
     public UspsTestResponse test() {
         if (!usps.isConfigured()) {
-            return new UspsTestResponse(false, "USPS_CLIENT_ID and USPS_CLIENT_SECRET are not set on the server.");
+            return new UspsTestResponse(false, "No address check service is set on the server: add "
+                    + "USPS_CLIENT_ID/USPS_CLIENT_SECRET, or SMARTY_AUTH_ID/SMARTY_AUTH_TOKEN for testing.");
         }
         try {
             usps.ping();
-            Optional<UspsGateway.CityState> sample = usps.cityState("10001");
+            Optional<AddressGateway.CityState> sample = usps.cityState("10001");
             pausedUntil = Instant.EPOCH;
-            return new UspsTestResponse(true, "Connected to USPS (" + properties.apiUrl() + "). ZIP 10001 = "
+            if (sample.isEmpty()) {
+                return new UspsTestResponse(false, usps.providerName() + " answered, but ZIP 10001 was not found.");
+            }
+            return new UspsTestResponse(true, "Connected to " + usps.providerName() + " (" + usps.apiUrl() + "). ZIP 10001 = "
                     + sample.map(cs -> cs.city() + ", " + cs.state()).orElse("not found") + ".");
-        } catch (UspsUnavailableException ex) {
+        } catch (AddressCheckUnavailableException ex) {
             return new UspsTestResponse(false, ex.getMessage() + ".");
         }
     }
@@ -145,7 +149,7 @@ public class AddressVerifier {
 
     /** Adds the ZIP+4 USPS found when the customer typed only the 5-digit ZIP. */
     public Address.AddressDetails withZipPlus4(Address.AddressDetails details, Check check) {
-        UspsGateway.StandardAddress s = check.suggestion();
+        AddressGateway.StandardAddress s = check.suggestion();
         if (check.status() != AddressCheckStatus.VERIFIED || s == null || s.zip4() == null
                 || details.zip().length() != 5 || !details.zip().equals(s.zip5())) {
             return details;
@@ -175,7 +179,7 @@ public class AddressVerifier {
         if (!active(current())) {
             return new ZipLookupResponse(zip, false, null, null, false);
         }
-        Optional<UspsGateway.CityState> found = zips.getIfPresent(zip);
+        Optional<AddressGateway.CityState> found = zips.getIfPresent(zip);
         if (found == null) {
             if (paused()) {
                 return new ZipLookupResponse(zip, false, null, null, false);
@@ -183,7 +187,7 @@ public class AddressVerifier {
             try {
                 found = usps.cityState(zip);
                 zips.put(zip, found);
-            } catch (UspsUnavailableException ex) {
+            } catch (AddressCheckUnavailableException ex) {
                 unavailable(ex);
                 return new ZipLookupResponse(zip, false, null, null, false);
             }
@@ -207,17 +211,17 @@ public class AddressVerifier {
             return Check.of(AddressCheckStatus.UNAVAILABLE);
         }
         try {
-            Check result = toCheck(usps.standardize(new UspsGateway.Query(line1, line2, city, state, zip5)));
+            Check result = toCheck(usps.standardize(new AddressGateway.Query(line1, line2, city, state, zip5)));
             checks.put(key, result);
             log.debug("USPS address check: {}", result.status());
             return result;
-        } catch (UspsUnavailableException ex) {
+        } catch (AddressCheckUnavailableException ex) {
             unavailable(ex);
             return Check.of(AddressCheckStatus.UNAVAILABLE);
         }
     }
 
-    private static Check toCheck(UspsGateway.Result result) {
+    private static Check toCheck(AddressGateway.Result result) {
         if (!result.found()) {
             return Check.of(AddressCheckStatus.NOT_FOUND);
         }
@@ -231,7 +235,7 @@ public class AddressVerifier {
         return new Check(status, result.address(), result.business(), result.vacant(), result.privateMailbox(), notes);
     }
 
-    private void unavailable(UspsUnavailableException ex) {
+    private void unavailable(AddressCheckUnavailableException ex) {
         log.warn("USPS address check unavailable: {}", ex.getMessage());
         if (ex.backOff()) {
             pausedUntil = Instant.now(clock).plus(BACK_OFF);
@@ -251,8 +255,8 @@ public class AddressVerifier {
     }
 
     private AddressVerificationSettingsResponse view(AddressVerificationSettings s) {
-        return new AddressVerificationSettingsResponse(s.isEnabled(), s.isRequireDeliverable(), usps.isConfigured(),
-                properties.apiUrl(), active(s), s.getUpdatedAt(), s.getUpdatedBy());
+        return new AddressVerificationSettingsResponse(s.isEnabled(), s.isRequireDeliverable(), usps.providerName(),
+                usps.isConfigured(), usps.apiUrl(), active(s), s.getUpdatedAt(), s.getUpdatedBy());
     }
 
     private static String message(AddressCheckStatus status, boolean changed) {

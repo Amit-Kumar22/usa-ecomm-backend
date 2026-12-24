@@ -7,8 +7,11 @@ import java.time.Instant;
 public record AddressVerificationSettingsResponse(
         boolean enabled,
         boolean requireDeliverable,
-        @Schema(description = "USPS_CLIENT_ID and USPS_CLIENT_SECRET are set on the server") boolean uspsConfigured,
-        @Schema(description = "apis.usps.com (live) or apis-tem.usps.com (USPS test)") String uspsApiUrl,
+        @Schema(description = "USPS or Smarty (testing); empty when the server has no credentials", example = "USPS")
+        String provider,
+        @Schema(description = "The server has credentials for a service") boolean providerConfigured,
+        @Schema(description = "e.g. https://apis.usps.com, https://apis-tem.usps.com (USPS test) or Smarty's URL")
+        String providerApiUrl,
         @Schema(description = "Addresses are checked right now: enabled and configured") boolean active,
         Instant updatedAt,
         String updatedBy

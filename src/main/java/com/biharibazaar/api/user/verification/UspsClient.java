@@ -2,12 +2,10 @@ package com.biharibazaar.api.user.verification;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -27,15 +25,13 @@ import java.util.function.Function;
  * out. Never logs the secret, the token or address lines.
  */
 @Slf4j
-@Component
-public class UspsClient implements UspsGateway {
+public class UspsClient implements AddressGateway {
 
     private final RestClient http;
     private final UspsProperties properties;
     private final Clock clock;
     private volatile Token token;
 
-    @Autowired
     public UspsClient(UspsProperties properties, Clock clock) {
         this(RestClient.builder()
                 .baseUrl(properties.apiUrl())
@@ -49,14 +45,21 @@ public class UspsClient implements UspsGateway {
         this.http = http;
         this.properties = properties;
         this.clock = clock;
-        if (properties.isConfigured()) {
-            log.info("USPS address check can use {}", properties.apiUrl());
-        }
     }
 
     @Override
     public boolean isConfigured() {
         return properties.isConfigured();
+    }
+
+    @Override
+    public String providerName() {
+        return "USPS";
+    }
+
+    @Override
+    public String apiUrl() {
+        return properties.apiUrl();
     }
 
     @Override
@@ -123,7 +126,7 @@ public class UspsClient implements UspsGateway {
      */
     private JsonNode get(Function<UriBuilder, URI> uri) {
         if (!isConfigured()) {
-            throw new UspsUnavailableException("USPS credentials are not set", false);
+            throw new AddressCheckUnavailableException("USPS credentials are not set", false);
         }
         for (int attempt = 0; ; attempt++) {
             String bearer = accessToken();
@@ -144,11 +147,11 @@ public class UspsClient implements UspsGateway {
                 }
                 if (status == 401 || status == 403) {
                     log.warn("USPS refused the request (HTTP {}); check the app's API products in the USPS portal", status);
-                    throw new UspsUnavailableException("USPS refused access (HTTP " + status + ")", true);
+                    throw new AddressCheckUnavailableException("USPS refused access (HTTP " + status + ")", true);
                 }
-                throw new UspsUnavailableException("USPS answered HTTP " + status, true);
+                throw new AddressCheckUnavailableException("USPS answered HTTP " + status, true);
             } catch (RestClientException ex) {
-                throw new UspsUnavailableException("USPS could not be reached", true);
+                throw new AddressCheckUnavailableException("USPS could not be reached", true);
             }
         }
     }
@@ -179,15 +182,15 @@ public class UspsClient implements UspsGateway {
                 if (status == 400 || status == 401) {
                     log.warn("USPS refused the client credentials (HTTP {}); check USPS_CLIENT_ID and USPS_CLIENT_SECRET",
                             status);
-                    throw new UspsUnavailableException("USPS refused the credentials", true);
+                    throw new AddressCheckUnavailableException("USPS refused the credentials", true);
                 }
-                throw new UspsUnavailableException("USPS token request answered HTTP " + status, true);
+                throw new AddressCheckUnavailableException("USPS token request answered HTTP " + status, true);
             } catch (RestClientException ex) {
-                throw new UspsUnavailableException("USPS could not be reached", true);
+                throw new AddressCheckUnavailableException("USPS could not be reached", true);
             }
             String value = body == null ? null : text(body, "access_token");
             if (value == null) {
-                throw new UspsUnavailableException("USPS sent no access token", true);
+                throw new AddressCheckUnavailableException("USPS sent no access token", true);
             }
             long lifetime = Math.max(60, body.path("expires_in").asLong(3600));
             long renewAfter = Math.max(lifetime - 300, lifetime / 2);
