@@ -471,7 +471,7 @@ app:
         period: 1m
       - name: admin-ai-draft
         methods: [POST]
-        patterns: [/api/v1/admin/catalog/products/ai-draft]
+        patterns: [/api/v1/admin/catalog/products/ai-draft, /api/v1/admin/catalog/products/ai-draft/rewrite]
         capacity: 10
         period: 1m
       - name: unsubscribe

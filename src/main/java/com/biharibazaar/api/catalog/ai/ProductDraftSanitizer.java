@@ -5,6 +5,9 @@ import com.biharibazaar.api.catalog.domain.Gender;
 import com.biharibazaar.api.catalog.domain.ProductType;
 import com.biharibazaar.api.catalog.domain.StitchType;
 import com.biharibazaar.api.catalog.dto.ApparelDto;
+import com.biharibazaar.api.catalog.dto.DraftFieldSource;
+import com.biharibazaar.api.catalog.dto.DraftRewriteField;
+import com.biharibazaar.api.catalog.dto.DraftRewriteResponse;
 import com.biharibazaar.api.catalog.dto.NutritionFactsDto;
 import com.biharibazaar.api.catalog.dto.ProductDraftResponse;
 import com.biharibazaar.api.catalog.service.CatalogRules;
@@ -13,12 +16,16 @@ import com.biharibazaar.api.common.error.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -32,6 +39,10 @@ final class ProductDraftSanitizer {
     private static final Pattern SIZE = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 ./-]{0,19}$");
     private static final Pattern HEX = Pattern.compile("^#[0-9A-Fa-f]{6}$");
     private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n\\t]]");
+    private static final Pattern PACK_WEIGHT = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|g|gm|gms|gram|grams)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final int MAX_WEIGHT_G = 100_000;
+    private static final int MAX_SIDE_MM = 2000;
     private static final int MAX_TAGS = 20;
     private static final int MAX_VARIANTS = 30;
     private static final int MAX_CHECKS = 8;
@@ -99,10 +110,20 @@ final class ProductDraftSanitizer {
             }
         }
 
-        List<ProductDraftResponse.Variant> variants = variants(ai.path("variants"), apparel);
+        Boolean fragileValue = ai.path("fragile").isBoolean() ? ai.path("fragile").asBoolean() : null;
+        List<ProductDraftResponse.Variant> variants = variants(ai.path("variants"), apparel,
+                Boolean.TRUE.equals(fragileValue));
         if (variants.isEmpty()) {
             warnings.add(apparel ? "Add at least one size." : "Add at least one pack size.");
+        } else if (variants.stream().anyMatch(v -> v.shippingWeightG() != null)) {
+            warnings.add("Weights and box sizes are estimates; weigh and measure one packed parcel before publishing.");
+        } else {
+            warnings.add("Fill in the net and shipping weight for each variant.");
         }
+
+        List<ProductDraftResponse.ComplianceNote> compliance = ProductComplianceCheck.check(ai.path("labelFacts"),
+                apparel, ingredients, allergens, apparelDto == null ? null : apparelDto.fabricComposition(),
+                apparelDto == null ? null : apparelDto.careInstructions());
 
         JsonNode altTexts = ai.path("imageAltTexts");
         List<ProductDraftResponse.Image> images = new ArrayList<>();
@@ -122,12 +143,84 @@ final class ProductDraftSanitizer {
                 checks++;
             }
         }
-        JsonNode fragile = ai.path("fragile");
+        String description = text(ai, "description", 20000);
+        String originPlace = text(ai, "originPlace", 120);
+        String brand = text(ai, "brand", 120);
+
+        Map<String, Object> filled = new LinkedHashMap<>();
+        filled.put("name", name);
+        filled.put("categoryId", categoryId);
+        filled.put("description", description);
+        filled.put("originPlace", originPlace);
+        filled.put("brand", brand);
+        filled.put("veg", veg);
+        filled.put("ingredients", ingredients);
+        filled.put("nutrition", nutrition);
+        filled.put("allergens", allergens);
+        filled.put("shelfLifeDays", shelfLifeDays);
+        filled.put("storageInstructions", storageInstructions);
+        filled.put("hsCode", hsCode);
+        filled.put("fragile", fragileValue);
+        if (apparelDto != null) {
+            filled.put("gender", apparelDto.gender());
+            filled.put("fabric", apparelDto.fabric());
+            filled.put("fabricComposition", apparelDto.fabricComposition());
+            filled.put("careInstructions", apparelDto.careInstructions());
+            filled.put("stitchType", apparelDto.stitchType());
+        }
+        filled.put("variants", variants);
+        Map<String, DraftFieldSource> sources = sources(ai.path("sources"), filled);
+        if (nutrition != null) {
+            sources.put("nutrition", DraftFieldSource.LABEL);
+        }
+        if (hsCode != null) {
+            sources.put("hsCode", DraftFieldSource.ESTIMATE);
+        }
+        if (compliance.stream().anyMatch(n -> "ALLERGEN_ADDED".equals(n.code()))) {
+            sources.putIfAbsent("allergens", DraftFieldSource.ESTIMATE);
+        }
+        if (variants.stream().anyMatch(v -> v.shippingWeightG() != null || v.lengthMm() != null)) {
+            sources.put("weights", DraftFieldSource.ESTIMATE);
+        }
+
         return new ProductDraftResponse(type, name, categoryId, text(ai, "shortDescription", 500),
-                text(ai, "description", 20000), text(ai, "originPlace", 120), text(ai, "brand", 120), veg,
+                description, originPlace, brand, veg,
                 text(ai, "seoTitle", 160), text(ai, "seoDescription", 320), ingredients, nutrition, shelfLifeDays,
-                storageInstructions, hsCode, fragile.isBoolean() ? fragile.asBoolean() : null, tags(ai.path("tags")),
-                allergens, apparelDto, variants, images, List.copyOf(warnings), generatedBy);
+                storageInstructions, hsCode, fragileValue, tags(ai.path("tags")),
+                allergens, apparelDto, variants, images, List.copyOf(warnings), compliance, sources, generatedBy);
+    }
+
+    /**
+     * Keeps a source only for fields that ended up filled; an unknown or missing source counts as ESTIMATE.
+     */
+    private static Map<String, DraftFieldSource> sources(JsonNode node, Map<String, Object> filled) {
+        Map<String, DraftFieldSource> sources = new LinkedHashMap<>();
+        filled.forEach((field, value) -> {
+            boolean empty = value == null || (value instanceof Collection<?> c && c.isEmpty());
+            if (!empty) {
+                DraftFieldSource source = enumValue(DraftFieldSource.class, node.path(field).asText(""));
+                sources.put(field, source == null ? DraftFieldSource.ESTIMATE : source);
+            }
+        });
+        return sources;
+    }
+
+    static DraftRewriteResponse sanitizeRewrite(JsonNode ai, DraftRewriteField field, String generatedBy) {
+        if (field == DraftRewriteField.TAGS) {
+            return new DraftRewriteResponse(field, List.of(), tags(ai.path("tags")), generatedBy);
+        }
+        List<String> options = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (JsonNode node : ai.path("options")) {
+            String value = clean(node.isTextual() ? node.asText() : null, field.maxLength());
+            if (value != null && field != DraftRewriteField.DESCRIPTION) {
+                value = value.replaceAll("\\s+", " ");
+            }
+            if (value != null && options.size() < 3 && seen.add(value.toLowerCase(Locale.ROOT))) {
+                options.add(value);
+            }
+        }
+        return new DraftRewriteResponse(field, List.copyOf(options), Set.of(), generatedBy);
     }
 
     private static ProductType productType(String value) {
@@ -169,7 +262,7 @@ final class ProductDraftSanitizer {
                 && n.proteinMg() != null;
     }
 
-    private static List<ProductDraftResponse.Variant> variants(JsonNode nodes, boolean apparel) {
+    private static List<ProductDraftResponse.Variant> variants(JsonNode nodes, boolean apparel, boolean fragile) {
         List<ProductDraftResponse.Variant> variants = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         for (JsonNode node : nodes) {
@@ -179,7 +272,9 @@ final class ProductDraftSanitizer {
             String name = text(node, "name", 80);
             if (!apparel) {
                 if (name != null && seen.add(name.toLowerCase(Locale.ROOT))) {
-                    variants.add(new ProductDraftResponse.Variant(name, null, null, null));
+                    Integer net = integer(node.path("netWeightG"), 1, MAX_WEIGHT_G);
+                    variants.add(withWeights(new ProductDraftResponse.Variant(name, null, null, null,
+                            net != null ? net : packWeight(name), null, null, null, null), node, false, fragile));
                 }
                 continue;
             }
@@ -193,13 +288,51 @@ final class ProductDraftSanitizer {
             hex = hex != null && HEX.matcher(hex).matches() ? hex.toUpperCase(Locale.ROOT) : null;
             String key = size.toLowerCase(Locale.ROOT) + "|" + (colour == null ? "" : colour.toLowerCase(Locale.ROOT));
             if (seen.add(key)) {
-                variants.add(new ProductDraftResponse.Variant(name, size, colour, colour == null ? null : hex));
+                variants.add(withWeights(new ProductDraftResponse.Variant(name, size, colour,
+                        colour == null ? null : hex, integer(node.path("netWeightG"), 1, MAX_WEIGHT_G), null, null,
+                        null, null), node, true, fragile));
             }
         }
         if (apparel) {
             variants.sort((a, b) -> SizeOrder.COMPARATOR.compare(a.size(), b.size()));
         }
         return variants;
+    }
+
+    /**
+     * Adds the AI's packed weight and box size, or a rough packed weight from the net weight when the AI
+     * gave none. A packed weight below the net weight is impossible and is replaced by the rough estimate.
+     */
+    private static ProductDraftResponse.Variant withWeights(ProductDraftResponse.Variant v, JsonNode node,
+                                                            boolean apparel, boolean fragile) {
+        Integer net = v.netWeightG();
+        Integer shipping = integer(node.path("shippingWeightG"), 1, MAX_WEIGHT_G);
+        if (shipping != null && net != null && shipping < net) {
+            shipping = null;
+        }
+        if (shipping == null && net != null) {
+            int packing = apparel ? 80 : Math.max(60, net / 10) + (fragile ? 150 : 40);
+            shipping = Math.min(MAX_WEIGHT_G, roundUp(net + packing, 10));
+        }
+        return new ProductDraftResponse.Variant(v.name(), v.size(), v.colour(), v.colourHex(), net, shipping,
+                integer(node.path("lengthMm"), 1, MAX_SIDE_MM), integer(node.path("widthMm"), 1, MAX_SIDE_MM),
+                integer(node.path("heightMm"), 1, MAX_SIDE_MM));
+    }
+
+    /** "500 g", "1 kg", "1.5kg" to grams; null for names like "Pack of 2". */
+    static Integer packWeight(String name) {
+        Matcher matcher = PACK_WEIGHT.matcher(name);
+        if (!matcher.find()) {
+            return null;
+        }
+        double amount = Double.parseDouble(matcher.group(1));
+        double grams = matcher.group(2).toLowerCase(Locale.ROOT).startsWith("k") ? amount * 1000 : amount;
+        long rounded = Math.round(grams);
+        return rounded < 1 || rounded > MAX_WEIGHT_G ? null : (int) rounded;
+    }
+
+    private static int roundUp(int value, int step) {
+        return ((value + step - 1) / step) * step;
     }
 
     private static Set<String> tags(JsonNode nodes) {

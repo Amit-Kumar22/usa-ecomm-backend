@@ -2,6 +2,9 @@ package com.biharibazaar.api.catalog.ai;
 
 import com.biharibazaar.api.catalog.domain.Category;
 import com.biharibazaar.api.catalog.dto.AiDraftStatusResponse;
+import com.biharibazaar.api.catalog.dto.DraftRewriteField;
+import com.biharibazaar.api.catalog.dto.DraftRewriteRequest;
+import com.biharibazaar.api.catalog.dto.DraftRewriteResponse;
 import com.biharibazaar.api.catalog.dto.ProductDraftRequest;
 import com.biharibazaar.api.catalog.dto.ProductDraftResponse;
 import com.biharibazaar.api.catalog.repository.CategoryRepository;
@@ -75,12 +78,7 @@ public class ProductDraftService {
     }
 
     public ProductDraftResponse draft(ProductDraftRequest request) {
-        if (!ais.isEnabled()) {
-            throw new ServiceUnavailableException("AI product drafts are not set up on this server.");
-        }
-        ProductDraftAi ai = ais.resolve(request.provider()).orElseThrow(() -> ValidationException.ofField("provider",
-                request.provider().displayName() + " is not set up on this server. Use one of " + ais.providers(),
-                "AiProvider"));
+        ProductDraftAi ai = requireAi(request.provider());
         List<String> mediaIds = List.copyOf(new LinkedHashSet<>(request.mediaAssetIds()));
         if (mediaIds.size() > properties.maxImages()) {
             throw ValidationException.ofField("mediaAssetIds", "Send at most " + properties.maxImages() + " photos",
@@ -96,6 +94,34 @@ public class ProductDraftService {
         Set<String> categoryIds = new LinkedHashSet<>();
         options.forEach(option -> categoryIds.add(option.id()));
 
+        JsonNode answer = generate(ai, "product draft", ProductDraftSchema.INSTRUCTIONS, userText(request, options),
+                images, ProductDraftSchema.schema());
+        return ProductDraftSanitizer.sanitize(answer, request.productType(), categoryIds, mediaIds, ai.label());
+    }
+
+    /**
+     * Rewrites one text field from what the form already holds. No photos are sent, so this is quick and
+     * cheap, but it still counts towards the daily limit.
+     */
+    public DraftRewriteResponse rewrite(DraftRewriteRequest request) {
+        ProductDraftAi ai = requireAi(request.provider());
+        JsonNode answer = generate(ai, "field rewrite", ProductDraftSchema.REWRITE_INSTRUCTIONS, rewriteText(request),
+                List.of(), ProductDraftSchema.rewriteSchema());
+        return ProductDraftSanitizer.sanitizeRewrite(answer, request.field(), ai.label());
+    }
+
+    private ProductDraftAi requireAi(AiProvider provider) {
+        if (!ais.isEnabled()) {
+            throw new ServiceUnavailableException("AI product drafts are not set up on this server.");
+        }
+        return ais.resolve(provider).orElseThrow(() -> ValidationException.ofField("provider",
+                (provider == null ? "The default AI" : provider.displayName())
+                        + " is not set up on this server. Use one of " + ais.providers(),
+                "AiProvider"));
+    }
+
+    private JsonNode generate(ProductDraftAi ai, String what, String instructions, String text,
+                              List<ProductDraftAi.Image> images, java.util.Map<String, Object> schema) {
         ZonedDateTime now = ZonedDateTime.now(clock.withZone(inventory.businessTimeZone()));
         if (!quota.tryAcquire(now.toLocalDate(), properties.dailyLimit())) {
             Duration untilMidnight = Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay(now.getZone()));
@@ -105,16 +131,39 @@ public class ProductDraftService {
         long started = System.nanoTime();
         JsonNode answer;
         try {
-            answer = ai.generate(ProductDraftSchema.INSTRUCTIONS, userText(request, options), images,
-                    ProductDraftSchema.schema());
+            answer = ai.generate(instructions, text, images, schema);
         } catch (AiDraftException ex) {
-            log.warn("AI product draft failed after {} ms using {}: {}", (System.nanoTime() - started) / 1_000_000,
+            log.warn("AI {} failed after {} ms using {}: {}", what, (System.nanoTime() - started) / 1_000_000,
                     ai.label(), ex.getMessage());
             throw translate(ex, ai.label());
         }
-        log.info("AI product draft ready in {} ms using {} ({} photos)", (System.nanoTime() - started) / 1_000_000,
+        log.info("AI {} ready in {} ms using {} ({} photos)", what, (System.nanoTime() - started) / 1_000_000,
                 ai.label(), images.size());
-        return ProductDraftSanitizer.sanitize(answer, request.productType(), categoryIds, mediaIds, ai.label());
+        return answer;
+    }
+
+    private static String rewriteText(DraftRewriteRequest request) {
+        DraftRewriteField field = request.field();
+        StringBuilder text = new StringBuilder();
+        text.append("Field to rewrite: ").append(field.name()).append(" - ").append(field.shape()).append(".\n");
+        if (request.productType() != null) {
+            text.append("Product type: ").append(request.productType().name()).append(".\n");
+        }
+        text.append("Product name: ").append(orNone(request.productName())).append("\n\n");
+        text.append("Admin's instruction:\n")
+                .append(isBlank(request.instruction()) ? "(none) Write a clearer, more appealing version."
+                        : request.instruction().strip()).append("\n\n");
+        text.append("Current value:\n").append(orNone(request.currentValue())).append("\n\n");
+        text.append("Other facts:\n").append(orNone(request.details())).append('\n');
+        return text.toString();
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String orNone(String value) {
+        return isBlank(value) ? "(none)" : value.strip();
     }
 
     private List<CategoryOption> categoryOptions() {

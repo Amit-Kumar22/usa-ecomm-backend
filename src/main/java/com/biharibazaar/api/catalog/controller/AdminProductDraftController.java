@@ -2,6 +2,8 @@ package com.biharibazaar.api.catalog.controller;
 
 import com.biharibazaar.api.catalog.ai.ProductDraftService;
 import com.biharibazaar.api.catalog.dto.AiDraftStatusResponse;
+import com.biharibazaar.api.catalog.dto.DraftRewriteRequest;
+import com.biharibazaar.api.catalog.dto.DraftRewriteResponse;
 import com.biharibazaar.api.catalog.dto.ProductDraftRequest;
 import com.biharibazaar.api.catalog.dto.ProductDraftResponse;
 import com.biharibazaar.api.common.web.ApiPaths;
@@ -41,8 +43,10 @@ public class AdminProductDraftController {
 
     @Operation(summary = "Suggest product details from photos and notes",
             description = "Upload the photos through the media API first, then send their ids with a few lines of "
-                    + "notes, and optionally `provider` (GEMINI or CLAUDE). Returns suggestions for the product form; nothing is saved. Prices, cost, stock, weights "
-                    + "and expiry are never suggested. For food, include a photo of the pack label so ingredients and "
+                    + "notes, and optionally `provider` (GEMINI or CLAUDE). Returns suggestions for the product form; nothing is saved. Prices, cost, stock "
+                    + "and expiry are never suggested; weights and box sizes are estimates. `compliance` lists US "
+                    + "import and labelling points and `fieldSources` says which values were read and which are "
+                    + "guesses. For food, include a photo of the pack label so ingredients and "
                     + "nutrition can be read. Usually 10-40 seconds; up to about 90 when the backup model is used.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Suggestions; check `warnings`"),
@@ -56,5 +60,22 @@ public class AdminProductDraftController {
     @PostMapping
     public ProductDraftResponse draft(@Valid @RequestBody ProductDraftRequest request) {
         return service.draft(request);
+    }
+
+    @Operation(summary = "Rewrite one field with AI",
+            description = "Rewrites the name, short description, description, SEO title, SEO description or tags "
+                    + "from what the form already holds, following an optional instruction such as \"make it "
+                    + "shorter\". No photos are sent, so it takes a few seconds. Returns up to 3 options (or tags); "
+                    + "nothing is saved. Counts towards the daily AI limit.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Options to choose from"),
+            @ApiResponse(responseCode = "400", description = "Validation failed (no field; the chosen AI is not set "
+                    + "up: code AiProvider; or the AI would not read the text: code AiBlocked)"),
+            @ApiResponse(responseCode = "429", description = "Daily AI limit used up, or the AI service is busy"),
+            @ApiResponse(responseCode = "503", description = "AI drafts are not set up, or the AI service failed")
+    })
+    @PostMapping("/rewrite")
+    public DraftRewriteResponse rewrite(@Valid @RequestBody DraftRewriteRequest request) {
+        return service.rewrite(request);
     }
 }

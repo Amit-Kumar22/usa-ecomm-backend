@@ -4,6 +4,9 @@ import com.biharibazaar.api.catalog.domain.Allergen;
 import com.biharibazaar.api.catalog.domain.Gender;
 import com.biharibazaar.api.catalog.domain.ProductType;
 import com.biharibazaar.api.catalog.domain.StitchType;
+import com.biharibazaar.api.catalog.dto.DraftFieldSource;
+import com.biharibazaar.api.catalog.dto.DraftRewriteField;
+import com.biharibazaar.api.catalog.dto.DraftRewriteResponse;
 import com.biharibazaar.api.catalog.dto.ProductDraftResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -115,6 +118,60 @@ class ProductDraftSanitizerTest {
         assertThat(draft.name()).hasSize(160);
         assertThat(draft.seoTitle()).isNull();
         assertThat(draft.warnings()).contains("h").doesNotContain("i");
+    }
+
+    @Test
+    void weightsComeFromTheAiOrThePackSizeAndAreMarkedAsEstimates() {
+        ProductDraftResponse draft = sanitize("""
+                {"productType":"FOOD","name":"Thekua","variants":[
+                   {"name":"500 g","netWeightG":500,"shippingWeightG":640,"lengthMm":220,"widthMm":150,"heightMm":80},
+                   {"name":"1 kg"},
+                   {"name":"250 g","netWeightG":250,"shippingWeightG":100},
+                   {"name":"Pack of 2"}],
+                 "sources":{"name":"PHOTO","variants":"NOTES","ingredients":"LABEL","brand":"made-up"}}""",
+                null, List.of());
+        assertThat(draft.variants()).extracting(ProductDraftResponse.Variant::netWeightG)
+                .containsExactly(500, 1000, 250, null);
+        assertThat(draft.variants()).extracting(ProductDraftResponse.Variant::shippingWeightG)
+                .as("AI value kept; estimated from the net weight; impossible value replaced; unknown stays empty")
+                .containsExactly(640, 1140, 350, null);
+        assertThat(draft.variants().get(0).lengthMm()).isEqualTo(220);
+        assertThat(draft.warnings()).anyMatch(w -> w.contains("weigh and measure"));
+        assertThat(draft.fieldSources()).containsEntry("name", DraftFieldSource.PHOTO)
+                .containsEntry("variants", DraftFieldSource.NOTES)
+                .containsEntry("weights", DraftFieldSource.ESTIMATE)
+                .as("sources only for filled fields").doesNotContainKeys("ingredients", "brand");
+        assertThat(ProductDraftSanitizer.packWeight("1.5kg")).isEqualTo(1500);
+        assertThat(ProductDraftSanitizer.packWeight("Pack of 2")).isNull();
+    }
+
+    @Test
+    void sourcesAreCorrectedWhereTheServerKnowsBetter() {
+        ProductDraftResponse draft = sanitize("""
+                {"productType":"FOOD","name":"Thekua","hsCode":"1905.90","nutritionFromLabel":true,
+                 "nutrition":{"caloriesKcal":140},"ingredients":"wheat flour, jaggery",
+                 "sources":{"hsCode":"LABEL","nutrition":"ESTIMATE"}}""", null, List.of());
+        assertThat(draft.fieldSources()).containsEntry("hsCode", DraftFieldSource.ESTIMATE)
+                .containsEntry("nutrition", DraftFieldSource.LABEL)
+                .as("missing source counts as a guess").containsEntry("ingredients", DraftFieldSource.ESTIMATE)
+                .containsEntry("name", DraftFieldSource.ESTIMATE);
+        assertThat(draft.allergens()).as("wheat found in the ingredients").contains(Allergen.WHEAT);
+        assertThat(draft.compliance()).extracting(ProductDraftResponse.ComplianceNote::code)
+                .contains("ALLERGEN_ADDED", "NO_LABEL_PHOTO", "FDA_PRIOR_NOTICE");
+    }
+
+    @Test
+    void rewriteKeepsUpToThreeCleanOptions() throws Exception {
+        DraftRewriteResponse rewrite = ProductDraftSanitizer.sanitizeRewrite(json.readTree("""
+                {"options":["  Gaya   Thekua  ","gaya thekua","Crunchy Thekua","Festive Thekua","Extra"],
+                 "tags":["ignored"]}"""), DraftRewriteField.NAME, "test");
+        assertThat(rewrite.options()).containsExactly("Gaya Thekua", "Crunchy Thekua", "Festive Thekua");
+        assertThat(rewrite.tags()).isEmpty();
+
+        DraftRewriteResponse tags = ProductDraftSanitizer.sanitizeRewrite(json.readTree(
+                "{\"options\":[],\"tags\":[\"Chhath Puja\",\"bad#tag\"]}"), DraftRewriteField.TAGS, "test");
+        assertThat(tags.options()).isEmpty();
+        assertThat(tags.tags()).containsExactly("chhath-puja");
     }
 
     private ProductDraftResponse sanitize(String answer, ProductType type, List<String> mediaIds) {

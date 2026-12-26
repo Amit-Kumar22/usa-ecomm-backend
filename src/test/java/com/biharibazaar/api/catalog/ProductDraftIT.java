@@ -74,8 +74,11 @@ class ProductDraftIT extends AbstractIntegrationTest {
                 {"productType":"APPAREL","name":"Cotton Kurta","categoryId":"CATEGORY","hsCode":"6211.42",
                  "apparel":{"gender":"MEN","fabric":"Cotton","fabricComposition":"100% cotton",
                    "careInstructions":"Machine wash cold"},
-                 "variants":[{"size":"l","colour":"White","colourHex":"#ffffff"},{"size":"m","colour":"White"}],
-                 "imageAltTexts":["White cotton kurta"]}""".replace("CATEGORY", categoryId)));
+                 "variants":[{"size":"l","colour":"White","colourHex":"#ffffff","netWeightG":300,"shippingWeightG":380},
+                   {"size":"m","colour":"White"}],
+                 "imageAltTexts":["White cotton kurta"],
+                 "sources":{"name":"NOTES","fabricComposition":"LABEL"},
+                 "labelFacts":{"labelVisible":true,"originStatement":false,"importConcerns":[]}}""".replace("CATEGORY", categoryId)));
 
         Response response = api.post(DRAFT, Map.of("mediaAssetIds", List.of(photo), "notes", "white kurta, M and L"), admin);
 
@@ -86,6 +89,10 @@ class ProductDraftIT extends AbstractIntegrationTest {
         assertThat(draft.path("variants")).extracting(v -> v.path("size").asText()).containsExactly("M", "L");
         assertThat(draft.path("images").get(0).path("mediaAssetId").asText()).isEqualTo(photo);
         assertThat(draft.path("generatedBy").asText()).isEqualTo("mock / test");
+        assertThat(draft.path("variants").get(1).path("shippingWeightG").asInt()).isEqualTo(380);
+        assertThat(draft.path("fieldSources").path("fabricComposition").asText()).isEqualTo("LABEL");
+        assertThat(draft.path("fieldSources").path("weights").asText()).isEqualTo("ESTIMATE");
+        assertThat(draft.path("compliance").findValuesAsText("code")).contains("ORIGIN_MISSING");
         assertThat(jdbc.queryForObject("select count(*) from products", Integer.class)).as("nothing is saved")
                 .isEqualTo(productsBefore);
 
@@ -122,6 +129,35 @@ class ProductDraftIT extends AbstractIntegrationTest {
         assertThat(notSetUp.raw()).contains("AiProvider");
         assertThat(api.post(DRAFT, Map.of("mediaAssetIds", List.of(photo), "provider", "OPENAI"), admin).status())
                 .isEqualTo(400);
+    }
+
+    @Test
+    void oneFieldCanBeRewrittenWithoutPhotos() throws Exception {
+        when(ai.generate(anyString(), anyString(), anyList(), anyMap())).thenReturn(json.readTree(
+                "{\"options\":[\"Crunchy Gaya thekua for Chhath Puja.\",\"Golden thekua, made the Bihari way.\"],"
+                        + "\"tags\":[]}"));
+
+        Response response = api.post(DRAFT + "/rewrite", Map.of("field", "SHORT_DESCRIPTION",
+                "instruction", "shorter, mention Chhath", "currentValue", "Old text", "productName", "Gaya Thekua",
+                "details", "Wheat flour, jaggery, ghee"), admin);
+
+        assertThat(response.status()).as(response.raw()).isEqualTo(200);
+        assertThat(response.json().path("field").asText()).isEqualTo("SHORT_DESCRIPTION");
+        assertThat(response.json().path("options")).hasSize(2);
+        assertThat(response.json().path("generatedBy").asText()).isEqualTo("mock / test");
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ProductDraftAi.Image>> images = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(ai).generate(anyString(), text.capture(), images.capture(), anyMap());
+        assertThat(images.getValue()).as("no photos are sent").isEmpty();
+        assertThat(text.getValue()).contains("SHORT_DESCRIPTION").contains("shorter, mention Chhath")
+                .contains("Old text").contains("Gaya Thekua").contains("Wheat flour, jaggery, ghee");
+
+        assertThat(api.post(DRAFT + "/rewrite", Map.of("instruction", "x"), admin).status()).as("field is required")
+                .isEqualTo(400);
+        assertThat(api.post(DRAFT + "/rewrite", Map.of("field", "PRICE"), admin).status()).isEqualTo(400);
+        assertThat(api.post(DRAFT + "/rewrite", Map.of("field", "NAME"), null).status()).isEqualTo(401);
     }
 
     @Test
